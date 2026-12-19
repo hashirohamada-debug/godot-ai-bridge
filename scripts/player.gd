@@ -142,17 +142,29 @@ func _apply_skin_palette() -> void:
 	var accent := Color(1.0, 0.48, 0.12)
 	match skin_index:
 		0: # NÚCLEO
-			base = Color(0.075, 0.105, 0.14); glow = Color(0.08, 0.72, 0.82); accent = Color(1.0, 0.48, 0.12)
+			base = Color(0.075, 0.105, 0.14)
+			glow = Color(0.08, 0.72, 0.82)
+			accent = Color(1.0, 0.48, 0.12)
 		1: # ESPECTRO
-			base = Color(0.19, 0.16, 0.28); glow = Color(0.62, 0.32, 1.0); accent = Color(1.0, 0.20, 0.67)
+			base = Color(0.19, 0.16, 0.28)
+			glow = Color(0.62, 0.32, 1.0)
+			accent = Color(1.0, 0.20, 0.67)
 		2: # BIOFERRO
-			base = Color(0.09, 0.19, 0.14); glow = Color(0.12, 0.78, 0.48); accent = Color(0.86, 0.42, 0.18)
+			base = Color(0.09, 0.19, 0.14)
+			glow = Color(0.12, 0.78, 0.48)
+			accent = Color(0.86, 0.42, 0.18)
 		3: # INFERNO
-			base = Color(0.20, 0.045, 0.035); glow = Color(1.0, 0.18, 0.035); accent = Color(1.0, 0.68, 0.08)
+			base = Color(0.20, 0.045, 0.035)
+			glow = Color(1.0, 0.18, 0.035)
+			accent = Color(1.0, 0.68, 0.08)
 		4: # GELO
-			base = Color(0.10, 0.22, 0.32); glow = Color(0.35, 0.86, 1.0); accent = Color(0.82, 0.97, 1.0)
+			base = Color(0.10, 0.22, 0.32)
+			glow = Color(0.35, 0.86, 1.0)
+			accent = Color(0.82, 0.97, 1.0)
 		5: # OURO
-			base = Color(0.25, 0.17, 0.045); glow = Color(1.0, 0.72, 0.12); accent = Color(1.0, 0.94, 0.55)
+			base = Color(0.25, 0.17, 0.045)
+			glow = Color(1.0, 0.72, 0.12)
+			accent = Color(1.0, 0.94, 0.55)
 	for i in range(VOXEL_COUNT):
 		var part := i % 6
 		var color := base

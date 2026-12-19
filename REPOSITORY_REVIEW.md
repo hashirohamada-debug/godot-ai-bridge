@@ -1,0 +1,39 @@
+# Revisão técnica de repositórios — BIO//ARENA
+
+Este documento separa referências avaliadas de dependências realmente incorporadas. Não significa que um repositório externo inteiro tenha sido clonado.
+
+## Decisões de integração
+
+| Área | Referência | Decisão |
+|---|---|---|
+| Movimento/câmera 3D | https://github.com/Jeh3no/Godot-Third-Person-Controller | Estudar padrões de aceleração, estados e câmera; não substituir o controlador próprio, pois a movimentação original é requisito do jogo. |
+| Movimento/combate 3D | https://github.com/gdquest-demos/godot-4-3d-third-person-controller | Referência MIT para arquitetura de personagem e feedback; não importar o personagem/cartoon, que não combina com o simbionte. Os assets do projeto são CC-BY-4.0 e exigem atribuição. |
+| Personagens 3D | https://github.com/gdquest-demos/godot-4-3D-Characters | Catálogo de modelos Godot 4 para possíveis NPCs; não incorporar modelos antes de confirmar licença individual e compatibilidade visual. |
+| Customização de personagem | https://github.com/LordVasilescu/character-customizer-godot | Não copiar: o README declara todos os direitos reservados. Usar apenas como referência conceitual de catálogo data-driven. |
+| Joystick Android | https://github.com/ElVrallan/touch_controls_pro | Código MPL-2.0 já estava espelhado nesta ponte. A implementação atual mantém controles próprios com índices de toque independentes; o addon fica fora do manifesto ativo até integração e teste no Android. |
+| Joystick alternativo | https://github.com/Repechul/Virtual-Joystick-DX | Não incorporar sem validar licença, API e compatibilidade com o projeto atual. |
+| Pooling | addon FastPool que estava nesta ponte | Substituído por pooling simples e específico dos orbes no gameplay; não é dependência ativa. |
+| Pós-processamento | VesperaFX que estava nesta ponte | Fora do escopo visual atual; não carregar shaders de pixelização/dithering sem decisão de direção artística. |
+| Salvamento | SaveKit que estava nesta ponte | A progressão atual usa ConfigFile nativo em user://; plugin extra não é necessário. |
+| Destruição voxel / state machine | addons locais anteriores | Não usados no loop atual; não fazem parte do manifesto ativo. |
+
+## Sistemas ativos no projeto
+
+- Controlador CharacterBody3D original preservado: aceleração, desaceleração, salto, corrida, câmera orbital e animação procedural.
+- Personagem simbionte construído em GDScript, com paletas, acessórios por variante, textura orgânica procedural e squash/stretch leve.
+- Arena IO com coleta, XP, evolução de tamanho, bots, ranking local e limites de arena.
+- Pool reutilizável de orbes para evitar criar/destruir nós a cada coleta.
+- Persistência local de pontuação, nível, XP, skin e forma via ConfigFile.
+- Controles multitouch próprios: stick esquerdo de movimento, gesto/stick direito de câmera e botões de ação.
+
+## Critério para adicionar novos repositórios
+
+1. Godot 4.x compatível (preferência por 4.8).
+2. Licença explícita e adequada para jogo comercial.
+3. Importar somente o módulo necessário, nunca substituir o projeto inteiro.
+4. Não duplicar controles, câmeras, InputMap ou sistemas de movimento existentes.
+5. Testar no Android antes de manter no manifesto ativo.
+
+## Limitação de validação
+
+As alterações são gravadas pela ponte GitHub. A compilação e o teste de toque/renderização precisam ser confirmados no editor Godot Android; a ponte não executa o motor.

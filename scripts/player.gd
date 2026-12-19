@@ -3,7 +3,9 @@ extends CharacterBody3D
 # Voxel morph controller: all visible body parts are instances of one cube mesh.
 const VOXEL_COUNT := 384
 const VOXEL_SIZE := 0.13
-const WALK_SPEED := 6.4
+const WALK_SPEED := 6.8
+const RUN_SPEED := 9.2
+const JUMP_VELOCITY := 7.2
 const GROUND_ACCELERATION := 30.0
 const GROUND_DECELERATION := 38.0
 const AIR_ACCELERATION := 12.0
@@ -20,7 +22,11 @@ var form_label: Label
 var character_parts: Array[MeshInstance3D] = []
 var current_form := 0
 var skin_index := 0
-var skin_names := ["NÚCLEO", "ESPECTRO", "BIOFERRO"]
+var skin_names := ["NÚCLEO", "ESPECTRO", "BIOFERRO", "INFERNO", "GELO", "OURO"]
+var animation_time := 0.0
+var locomotion_blend := 0.0
+var was_on_floor := true
+var landing_time := 0.0
 var morphing := false
 var morph_time := 0.0
 var morph_duration := 1.05
@@ -61,7 +67,11 @@ func _physics_process(delta: float) -> void:
 	var move_direction: Vector3 = (camera_right * input_vector.x - camera_forward * input_vector.y).normalized()
 	var has_input: bool = input_vector.length() > 0.10 and move_direction.length() > 0.01
 	var acceleration := GROUND_ACCELERATION if is_on_floor() else AIR_ACCELERATION
-	var active_speed: float = WALK_SPEED
+	if not InputMap.has_action("sprint"):
+		InputMap.add_action("sprint")
+	if not InputMap.has_action("jump"):
+		InputMap.add_action("jump")
+	var active_speed: float = RUN_SPEED if Input.is_action_pressed("sprint") else WALK_SPEED
 	match current_form:
 		1: active_speed = 4.6 # Cubo: pesado e estável.
 		2: active_speed = 8.2 # Esfera: deslocamento rápido.
@@ -85,14 +95,21 @@ func _physics_process(delta: float) -> void:
 
 	if not is_on_floor():
 		velocity.y -= GRAVITY * delta
+	elif Input.is_action_just_pressed("jump") and current_form == 0 and not morphing and not dissolved:
+		velocity.y = JUMP_VELOCITY
 	else:
 		velocity.y = 0.0
 	move_and_slide()
+	if is_on_floor() and not was_on_floor:
+		landing_time = 0.18
+	was_on_floor = is_on_floor()
+	landing_time = maxf(0.0, landing_time - delta)
 	# Câmera isométrica independente da rotação do personagem.
 	if is_instance_valid(camera_pivot):
 		camera_pivot.global_position = global_position + Vector3(0.0, 1.8, 0.0)
 
 func _process(delta: float) -> void:
+	animation_time += delta
 	if morphing:
 		morph_time = minf(morph_time + delta, morph_duration)
 		var t := clampf(morph_time / morph_duration, 0.0, 1.0)
@@ -103,6 +120,8 @@ func _process(delta: float) -> void:
 	if dissolved:
 		dissolve_time += delta
 		_update_dissolve()
+	else:
+		_update_locomotion_animation(delta)
 
 func play_absorb_feedback() -> void:
 	if morphing or dissolved:
@@ -118,25 +137,62 @@ func _apply_skin_palette() -> void:
 	if voxel_visual == null or voxel_visual.multimesh == null:
 		return
 	var mm := voxel_visual.multimesh
+	var base := Color(0.075, 0.105, 0.14)
+	var glow := Color(0.08, 0.72, 0.82)
+	var accent := Color(1.0, 0.48, 0.12)
+	match skin_index:
+		0: # NÚCLEO
+			base = Color(0.075, 0.105, 0.14); glow = Color(0.08, 0.72, 0.82); accent = Color(1.0, 0.48, 0.12)
+		1: # ESPECTRO
+			base = Color(0.19, 0.16, 0.28); glow = Color(0.62, 0.32, 1.0); accent = Color(1.0, 0.20, 0.67)
+		2: # BIOFERRO
+			base = Color(0.09, 0.19, 0.14); glow = Color(0.12, 0.78, 0.48); accent = Color(0.86, 0.42, 0.18)
+		3: # INFERNO
+			base = Color(0.20, 0.045, 0.035); glow = Color(1.0, 0.18, 0.035); accent = Color(1.0, 0.68, 0.08)
+		4: # GELO
+			base = Color(0.10, 0.22, 0.32); glow = Color(0.35, 0.86, 1.0); accent = Color(0.82, 0.97, 1.0)
+		5: # OURO
+			base = Color(0.25, 0.17, 0.045); glow = Color(1.0, 0.72, 0.12); accent = Color(1.0, 0.94, 0.55)
 	for i in range(VOXEL_COUNT):
 		var part := i % 6
-		var color := Color(0.075, 0.105, 0.14)
-		match skin_index:
-			0: # NÚCLEO: grafite, ciano e âmbar.
-				color = Color(0.075, 0.105, 0.14)
-				if part == 4 or part == 5:
-					color = Color(0.08, 0.72, 0.82) if i % 4 != 0 else Color(1.0, 0.48, 0.12)
-			1: # ESPECTRO: porcelana escura, violeta e magenta.
-				color = Color(0.24, 0.22, 0.32)
-				if part == 4 or part == 5:
-					color = Color(0.58, 0.30, 0.95) if i % 4 != 0 else Color(0.95, 0.22, 0.62)
-			2: # BIOFERRO: verde mineral, cobre e jade.
-				color = Color(0.12, 0.22, 0.17)
-				if part == 4 or part == 5:
-					color = Color(0.12, 0.72, 0.48) if i % 4 != 0 else Color(0.82, 0.43, 0.19)
+		var color := base
+		if part == 3 or part == 4 or part == 5:
+			color = glow if i % 4 != 0 else accent
 		if i % 11 == 0:
-			color = color.lightened(0.24)
+			color = color.lightened(0.22)
 		mm.set_instance_color(i, color)
+
+func _update_locomotion_animation(delta: float) -> void:
+	if voxel_visual == null or voxel_visual.multimesh == null or current_form != 0 or custom_object_active or morphing or dissolved:
+		return
+	var horizontal_speed := Vector2(velocity.x, velocity.z).length()
+	var target_blend := clampf(horizontal_speed / RUN_SPEED, 0.0, 1.0)
+	locomotion_blend = move_toward(locomotion_blend, target_blend, delta * 5.5)
+	var moving := locomotion_blend > 0.025
+	var run_phase := animation_time * lerpf(2.2, 10.5, locomotion_blend)
+	var bob := absf(sin(run_phase * 2.0)) * 0.075 * locomotion_blend
+	var idle_breath := sin(animation_time * 2.0) * 0.018
+	var landing_squash := (landing_time / 0.18) * 0.10
+	for i in range(VOXEL_COUNT):
+		var base_position := target_positions[i]
+		var section := i % 6
+		var offset := Vector3.ZERO
+		if section == 0:
+			offset.z = sin(run_phase) * 0.19 * locomotion_blend
+			offset.y = maxf(0.0, cos(run_phase)) * 0.07 * locomotion_blend
+		elif section == 1:
+			offset.z = -sin(run_phase) * 0.19 * locomotion_blend
+			offset.y = maxf(0.0, -cos(run_phase)) * 0.07 * locomotion_blend
+		elif section == 2 or section == 3:
+			offset.y = idle_breath + bob
+			if moving:
+				offset.z = sin(run_phase + PI) * 0.075 * locomotion_blend
+		elif section == 4 or section == 5:
+			offset.y = idle_breath * 1.4 + bob
+		var p := base_position + offset
+		var scale_y := 1.0 - landing_squash
+		var transform := Transform3D(Basis().scaled(Vector3(1.0, scale_y, 1.0)), p)
+		voxel_visual.multimesh.set_instance_transform(i, transform)
 
 func cycle_form() -> void:
 	if morphing:
@@ -299,23 +355,36 @@ func _build_form_positions(form: int) -> Array[Vector3]:
 func _humanoid_point(i: int) -> Vector3:
 	var section := i % 6
 	var n := float(i / 6)
-	var y := 0.18 + float(int(n) % 16) * 0.125
 	var angle := n * 2.399963
+	var y := 0.0
 	var radius := 0.0
+	var side := -1.0 if int(n) % 2 == 0 else 1.0
 	match section:
-		0, 1:
-			radius = 0.19
-			y = 0.2 + float(int(n) % 12) * 0.115
-		2, 3:
-			radius = 0.34
-			y = 0.82 + float(int(n) % 8) * 0.105
-		4:
-			radius = 0.25
-			y = 1.72 + float(int(n) % 6) * 0.09
-		5:
-			radius = 0.12
-			y = 1.95 + float(int(n) % 5) * 0.075
-	return Vector3(cos(angle) * radius, y, sin(angle) * radius)
+		0: # Perna esquerda
+			y = 0.18 + float(int(n) % 12) * 0.105
+			radius = 0.105
+			return Vector3(-0.17 + cos(angle) * radius, y, sin(angle) * radius)
+		1: # Perna direita
+			y = 0.18 + float(int(n) % 12) * 0.105
+			radius = 0.105
+			return Vector3(0.17 + cos(angle) * radius, y, sin(angle) * radius)
+		2: # Tronco
+			y = 0.82 + float(int(n) % 9) * 0.105
+			radius = 0.30
+			return Vector3(cos(angle) * radius, y, sin(angle) * radius * 0.72)
+		3: # Braços
+			y = 0.78 + float(int(n) % 10) * 0.105
+			radius = 0.11
+			return Vector3(side * (0.36 + radius * cos(angle)), y, radius * sin(angle))
+		4: # Cabeça
+			y = 1.72 + float(int(n) % 7) * 0.075
+			radius = 0.22
+			return Vector3(cos(angle) * radius, y, sin(angle) * radius)
+		5: # Peitoral e detalhes luminosos
+			y = 1.0 + float(int(n) % 7) * 0.09
+			radius = 0.16
+			return Vector3(cos(angle) * radius, y, sin(angle) * radius * 0.8)
+	return Vector3.ZERO
 
 func _sample_mesh_shape(object_root: Node3D) -> Array[Vector3]:
 	var vertices: Array[Vector3] = []

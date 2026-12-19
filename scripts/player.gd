@@ -159,6 +159,7 @@ func toggle_dissolve() -> void:
 				cos(float(i) * 5.77) * 2.1
 			)
 	else:
+		_release_absorbed_object()
 		custom_object_active = false
 		_start_morph(_copy_positions(current_positions), _build_form_positions(current_form))
 

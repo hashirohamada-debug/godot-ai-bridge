@@ -3,12 +3,26 @@ extends CharacterBody3D
 const WALK_SPEED := 6.0
 const TURN_SPEED := 9.0
 const GRAVITY := 18.0
+const VOXEL_COUNT := 180
+const VOXEL_SIZE := 0.19
 
 var camera_pivot: Node3D
+var character_parts: Array[MeshInstance3D] = []
+var voxel_visual: MultiMeshInstance3D
+var voxel_positions: Array[Vector3] = []
+var target_positions: Array[Vector3] = []
+var current_form := 0
+var morphing := false
+var morph_progress := 1.0
+var form_names := ["HUMANOIDE", "CUBO", "ESFERA", "POÇA"]
+var form_label: Label
 
 func _ready() -> void:
 	_add_character_model()
+	_add_voxel_system()
 	_add_camera()
+	_build_form_shapes()
+	_update_form_label()
 
 func _physics_process(delta: float) -> void:
 	var input_dir := Vector2(
@@ -20,8 +34,9 @@ func _physics_process(delta: float) -> void:
 	if direction.length() > 0.01:
 		var target_angle := atan2(direction.x, direction.z)
 		rotation.y = lerp_angle(rotation.y, target_angle, TURN_SPEED * delta)
-		velocity.x = direction.x * WALK_SPEED
-		velocity.z = direction.z * WALK_SPEED
+		var speed := WALK_SPEED * (0.62 if current_form == 3 else 1.0)
+		velocity.x = direction.x * speed
+		velocity.z = direction.z * speed
 	else:
 		velocity.x = move_toward(velocity.x, 0.0, WALK_SPEED * 5.0 * delta)
 		velocity.z = move_toward(velocity.z, 0.0, WALK_SPEED * 5.0 * delta)
@@ -30,6 +45,91 @@ func _physics_process(delta: float) -> void:
 	else:
 		velocity.y = 0.0
 	move_and_slide()
+
+func _process(delta: float) -> void:
+	if morphing:
+		morph_progress = minf(morph_progress + delta * 2.8, 1.0)
+		_update_voxel_transforms()
+		if morph_progress >= 1.0:
+			morphing = false
+
+func cycle_form() -> void:
+	current_form = (current_form + 1) % form_names.size()
+	_begin_morph()
+
+func _begin_morph() -> void:
+	morphing = true
+	morph_progress = 0.0
+	for i in range(VOXEL_COUNT):
+		var scatter := Vector3(
+			 sin(float(i) * 12.9898) * 1.5,
+			 1.0 + absf(cos(float(i) * 7.13)) * 2.2,
+			 cos(float(i) * 5.731) * 1.5
+		)
+		target_positions[i] = _form_position(i, current_form)
+		voxel_positions[i] = scatter
+	for part in character_parts:
+		part.visible = current_form != 0
+	voxel_visual.visible = current_form != 0
+	_update_form_label()
+
+func _update_voxel_transforms() -> void:
+	var mm := voxel_visual.multimesh
+	for i in range(VOXEL_COUNT):
+		var p := voxel_positions[i].lerp(target_positions[i], _ease(morph_progress))
+		var scale_factor := 1.0
+		if current_form == 3:
+			scale_factor = 0.72
+		var transform := Transform3D(Basis().scaled(Vector3.ONE * scale_factor), p)
+		mm.set_instance_transform(i, transform)
+
+func _ease(t: float) -> float:
+	return t * t * (3.0 - 2.0 * t)
+
+func _build_form_shapes() -> void:
+	for i in range(VOXEL_COUNT):
+		voxel_positions.append(_form_position(i, 0))
+		target_positions.append(_form_position(i, 0))
+	_update_voxel_transforms()
+
+func _form_position(index: int, form: int) -> Vector3:
+	var x := float(index % 6) - 2.5
+	var y := float((index / 6) % 10)
+	var z := float((index / 60) % 3) - 1.0
+	var p := Vector3(x * VOXEL_SIZE, y * VOXEL_SIZE + 0.12, z * VOXEL_SIZE)
+	if form == 0:
+		if y < 3.0:
+			p.x *= 1.35
+		elif y > 7.0:
+			p.x *= 0.65
+			p.y += 0.35
+	elif form == 1:
+		p = Vector3(x * 0.25, y * 0.25 + 0.15, z * 0.25)
+	elif form == 2:
+		var v := Vector3(x, y - 4.5, z * 2.0)
+		p = v.normalized() * 0.78 if v.length() > 0.01 else Vector3.ZERO
+		p.y += 0.82
+	else:
+		p = Vector3(x * 0.31, 0.12 + float(y % 3) * 0.045, z * 0.35)
+	return p
+
+func _add_voxel_system() -> void:
+	voxel_visual = MultiMeshInstance3D.new()
+	voxel_visual.name = "VoxelSwarm"
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	var cube := BoxMesh.new()
+	cube.size = Vector3.ONE * VOXEL_SIZE
+	mm.mesh = cube
+	mm.instance_count = VOXEL_COUNT
+	voxel_visual.multimesh = mm
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(0.96, 0.48, 0.16)
+	material.metallic = 0.05
+	material.roughness = 0.55
+	voxel_visual.material_override = material
+	voxel_visual.visible = false
+	add_child(voxel_visual)
 
 func _add_character_model() -> void:
 	var body_mesh := MeshInstance3D.new()
@@ -42,6 +142,7 @@ func _add_character_model() -> void:
 	body_material.albedo_color = Color(0.95, 0.48, 0.18)
 	body_mesh.material_override = body_material
 	add_child(body_mesh)
+	character_parts.append(body_mesh)
 
 	var head := MeshInstance3D.new()
 	var head_mesh := SphereMesh.new()
@@ -53,6 +154,7 @@ func _add_character_model() -> void:
 	head_material.albedo_color = Color(1.0, 0.72, 0.48)
 	head.material_override = head_material
 	add_child(head)
+	character_parts.append(head)
 
 	var face := MeshInstance3D.new()
 	var face_mesh := SphereMesh.new()
@@ -64,6 +166,7 @@ func _add_character_model() -> void:
 	face_material.albedo_color = Color(0.08, 0.05, 0.04)
 	face.material_override = face_material
 	add_child(face)
+	character_parts.append(face)
 
 	var collision := CollisionShape3D.new()
 	var shape := CapsuleShape3D.new()
@@ -83,5 +186,8 @@ func _add_camera() -> void:
 	camera_pivot.add_child(arm)
 	var camera := Camera3D.new()
 	camera.current = true
-	camera.position = Vector3(0, 0, 0)
 	arm.add_child(camera)
+
+func _update_form_label() -> void:
+	if is_instance_valid(form_label):
+		form_label.text = "FORMA: " + form_names[current_form]

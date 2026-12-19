@@ -462,9 +462,12 @@ func _create_mobile_controls() -> void:
 	_add_key("move_back", KEY_S)
 	_add_key("move_left", KEY_A)
 	_add_key("move_right", KEY_D)
-	if not InputMap.has_action("morph"):
-		InputMap.add_action("morph")
+	for action in ["morph", "sprint", "jump"]:
+		if not InputMap.has_action(action):
+			InputMap.add_action(action)
 	_add_key("morph", KEY_M)
+	_add_key("sprint", KEY_SHIFT)
+	_add_key("jump", KEY_SPACE)
 
 	var layer := CanvasLayer.new()
 	add_child(layer)
@@ -578,6 +581,26 @@ func _create_mobile_controls() -> void:
 	_style_touch_button(dissolve_button, Color(0.15, 0.78, 0.72))
 	dissolve_button.pressed.connect(_on_dissolve_pressed)
 	layer.add_child(dissolve_button)
+
+	var jump_button := Button.new()
+	jump_button.text = "PULAR"
+	jump_button.custom_minimum_size = Vector2(92, 52)
+	jump_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	jump_button.position = Vector2(-278, -82)
+	_style_touch_button(jump_button, Color(0.20, 0.78, 0.95))
+	jump_button.button_down.connect(_press_action.bind("jump"))
+	jump_button.button_up.connect(_release_action.bind("jump"))
+	layer.add_child(jump_button)
+
+	var sprint_button := Button.new()
+	sprint_button.text = "CORRER"
+	sprint_button.custom_minimum_size = Vector2(92, 46)
+	sprint_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	sprint_button.position = Vector2(-278, -140)
+	_style_touch_button(sprint_button, Color(0.95, 0.58, 0.16))
+	sprint_button.button_down.connect(_press_action.bind("sprint"))
+	sprint_button.button_up.connect(_release_action.bind("sprint"))
+	layer.add_child(sprint_button)
 
 	var title := Label.new()
 	title.text = "FORMA: HUMANOIDE"

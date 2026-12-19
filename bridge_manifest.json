@@ -27,6 +27,27 @@
     },
     {
       "path": "addons/touch_controls_pro/LICENSE"
+    },
+    {
+      "path": "addons/vespera_fx/main.gdshader"
+    },
+    {
+      "path": "addons/vespera_fx/include/dither.gdshaderinc"
+    },
+    {
+      "path": "addons/vespera_fx/include/palette.gdshaderinc"
+    },
+    {
+      "path": "addons/vespera_fx/include/pixelation.gdshaderinc"
+    },
+    {
+      "path": "addons/vespera_fx/include/utils.gdshaderinc"
+    },
+    {
+      "path": "addons/vespera_fx/LICENSE.txt"
+    },
+    {
+      "path": "addons/vespera_fx/README.md"
     }
   ]
 }

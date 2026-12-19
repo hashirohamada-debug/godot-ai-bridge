@@ -48,6 +48,15 @@
     },
     {
       "path": "addons/vespera_fx/README.md"
+    },
+    {
+      "path": "addons/voxel_destruction/voxel_destruction_tool.gd"
+    },
+    {
+      "path": "addons/simple_state_machine/simple_state_machine.gd"
+    },
+    {
+      "path": "addons/TOOLS_README.md"
     }
   ]
 }

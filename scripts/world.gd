@@ -2,7 +2,7 @@ extends Node3D
 
 const PLAYER_SCRIPT = preload("res://scripts/player.gd")
 
-var player_ref: CharacterBody3D
+var player_ref: Node
 var joystick_finger := -1
 var camera_finger := -1
 var joystick_origin := Vector2.ZERO
@@ -232,13 +232,22 @@ func _create_mobile_controls() -> void:
 	layer.add_child(camera_hint)
 
 	var morph_button := Button.new()
-	morph_button.text = "DESMONTAR /\nTRANSFORMAR"
+	morph_button.text = "ABSORVER /\nTRANSFORMAR"
 	morph_button.custom_minimum_size = Vector2(156, 64)
 	morph_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	morph_button.position = Vector2(-174, -82)
 	morph_button.add_theme_font_size_override("font_size", 14)
 	morph_button.pressed.connect(_on_morph_pressed)
 	layer.add_child(morph_button)
+
+	var dissolve_button := Button.new()
+	dissolve_button.text = "ESPALHAR BLOCOS"
+	dissolve_button.custom_minimum_size = Vector2(144, 48)
+	dissolve_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	dissolve_button.position = Vector2(-166, -142)
+	dissolve_button.add_theme_font_size_override("font_size", 12)
+	dissolve_button.pressed.connect(_on_dissolve_pressed)
+	layer.add_child(dissolve_button)
 
 	var title := Label.new()
 	title.text = "FORMA: HUMANOIDE"
@@ -247,7 +256,7 @@ func _create_mobile_controls() -> void:
 	title.add_theme_font_size_override("font_size", 18)
 	layer.add_child(title)
 	if is_instance_valid(player_ref):
-		player_ref.form_label = title
+		player_ref.set("form_label", title)
 
 func _input(event: InputEvent) -> void:
 	var screen_size := get_viewport().get_visible_rect().size
@@ -312,17 +321,17 @@ func _reset_joystick() -> void:
 func _rotate_camera(delta_position: Vector2) -> void:
 	if not is_instance_valid(player_ref) or not is_instance_valid(player_ref.camera_pivot):
 		return
-	player_ref.camera_pivot.rotation.y -= delta_position.x * camera_sensitivity
-	player_ref.camera_pivot.rotation.x = clampf(
-		player_ref.camera_pivot.rotation.x - delta_position.y * camera_sensitivity,
-		deg_to_rad(-55.0),
-		deg_to_rad(35.0)
-	)
+	player_ref.call("rotate_camera", delta_position)
+
+func _on_dissolve_pressed() -> void:
+	if is_instance_valid(player_ref):
+		player_ref.call("toggle_dissolve")
 
 func _on_morph_pressed() -> void:
 	var player := get_node_or_null("Player")
 	if player:
-		player.cycle_form()
+		player.call("transform_into_looked_at_object")
+
 
 func _add_key(action: String, key: Key) -> void:
 	var event := InputEventKey.new()

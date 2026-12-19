@@ -28,6 +28,7 @@ var player_xp: int = 0
 var xp_to_next: int = 40
 var progression_label: Label
 var target_label: Label
+var dissolve_button: Button
 var nearest_absorbable: Node3D
 var nearest_distance: float = INF
 

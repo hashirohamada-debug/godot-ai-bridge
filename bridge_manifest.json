@@ -123,6 +123,9 @@
     },
     {
       "path": "addons/savekit/LICENSE"
+    },
+    {
+      "path": "addons/fast_pool/src/object_pool.svg"
     }
   ]
 }

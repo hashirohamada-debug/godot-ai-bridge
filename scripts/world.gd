@@ -2,6 +2,15 @@ extends Node3D
 
 const PLAYER_SCRIPT = preload("res://scripts/player.gd")
 
+var player_ref: CharacterBody3D
+var joystick_finger := -1
+var camera_finger := -1
+var joystick_origin := Vector2.ZERO
+var camera_last_position := Vector2.ZERO
+var joystick_base: Panel
+var joystick_knob: Panel
+var camera_sensitivity := 0.006
+
 func _ready() -> void:
 	_setup_environment()
 	_create_ground()
@@ -159,6 +168,7 @@ func _create_player() -> void:
 	var player := CharacterBody3D.new()
 	player.name = "Player"
 	player.set_script(PLAYER_SCRIPT)
+	player_ref = player
 	player.position = Vector3(0, 0.2, 2)
 	add_child(player)
 
@@ -176,25 +186,57 @@ func _create_mobile_controls() -> void:
 
 	var layer := CanvasLayer.new()
 	add_child(layer)
-	var grid := GridContainer.new()
-	grid.columns = 3
-	grid.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	grid.position = Vector2(18, -158)
-	grid.add_theme_constant_override("h_separation", 6)
-	grid.add_theme_constant_override("v_separation", 6)
-	layer.add_child(grid)
-	_add_spacer(grid)
-	_add_control_button(grid, "▲", "move_forward")
-	_add_spacer(grid)
-	_add_control_button(grid, "◀", "move_left")
-	_add_control_button(grid, "▼", "move_back")
-	_add_control_button(grid, "▶", "move_right")
+
+	# Analógico virtual no canto inferior esquerdo.
+	joystick_base = Panel.new()
+	joystick_base.name = "MovementJoystick"
+	joystick_base.size = Vector2(132, 132)
+	joystick_base.position = Vector2(28, -160)
+	joystick_base.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	joystick_base.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var base_style := StyleBoxFlat.new()
+	base_style.bg_color = Color(0.04, 0.05, 0.07, 0.42)
+	base_style.corner_radius_top_left = 66
+	base_style.corner_radius_top_right = 66
+	base_style.corner_radius_bottom_left = 66
+	base_style.corner_radius_bottom_right = 66
+	base_style.border_width_left = 2
+	base_style.border_width_top = 2
+	base_style.border_width_right = 2
+	base_style.border_width_bottom = 2
+	base_style.border_color = Color(1, 1, 1, 0.35)
+	joystick_base.add_theme_stylebox_override("panel", base_style)
+	layer.add_child(joystick_base)
+
+	joystick_knob = Panel.new()
+	joystick_knob.size = Vector2(56, 56)
+	joystick_knob.position = Vector2(38, 38)
+	joystick_knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var knob_style := StyleBoxFlat.new()
+	knob_style.bg_color = Color(0.92, 0.94, 0.98, 0.78)
+	knob_style.corner_radius_top_left = 28
+	knob_style.corner_radius_top_right = 28
+	knob_style.corner_radius_bottom_left = 28
+	knob_style.corner_radius_bottom_right = 28
+	joystick_knob.add_theme_stylebox_override("panel", knob_style)
+	joystick_base.add_child(joystick_knob)
+
+	# Arrastar o lado direito da tela controla a câmera.
+	var camera_hint := Label.new()
+	camera_hint.text = "DESLIZE PARA MOVER A CÂMERA"
+	camera_hint.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	camera_hint.position = Vector2(-250, -34)
+	camera_hint.add_theme_font_size_override("font_size", 11)
+	camera_hint.modulate = Color(1, 1, 1, 0.48)
+	camera_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(camera_hint)
 
 	var morph_button := Button.new()
-	morph_button.text = "TRANSFORMAR"
-	morph_button.custom_minimum_size = Vector2(150, 54)
+	morph_button.text = "DESMONTAR /\nTRANSFORMAR"
+	morph_button.custom_minimum_size = Vector2(156, 64)
 	morph_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	morph_button.position = Vector2(-170, -78)
+	morph_button.position = Vector2(-174, -82)
+	morph_button.add_theme_font_size_override("font_size", 14)
 	morph_button.pressed.connect(_on_morph_pressed)
 	layer.add_child(morph_button)
 
@@ -204,9 +246,78 @@ func _create_mobile_controls() -> void:
 	title.position = Vector2(18, 18)
 	title.add_theme_font_size_override("font_size", 18)
 	layer.add_child(title)
-	var player := get_node_or_null("Player")
-	if player:
-		player.form_label = title
+	if is_instance_valid(player_ref):
+		player_ref.form_label = title
+
+func _input(event: InputEvent) -> void:
+	var screen_size := get_viewport().get_visible_rect().size
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			if event.position.x < screen_size.x * 0.48 and event.position.y > screen_size.y * 0.48 and joystick_finger == -1:
+				joystick_finger = event.index
+				joystick_origin = joystick_base.position + joystick_base.size * 0.5
+				_update_joystick(event.position)
+			elif event.position.x >= screen_size.x * 0.48 and camera_finger == -1:
+				camera_finger = event.index
+				camera_last_position = event.position
+		else:
+			if event.index == joystick_finger:
+				joystick_finger = -1
+				_reset_joystick()
+			if event.index == camera_finger:
+				camera_finger = -1
+	elif event is InputEventScreenDrag:
+		if event.index == joystick_finger:
+			_update_joystick(event.position)
+		elif event.index == camera_finger:
+			_rotate_camera(event.position - camera_last_position)
+			camera_last_position = event.position
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
+		if event.pressed:
+			camera_finger = -2
+			camera_last_position = event.position
+		else:
+			camera_finger = -1
+	elif event is InputEventMouseMotion and camera_finger == -2:
+		_rotate_camera(event.position - camera_last_position)
+		camera_last_position = event.position
+
+func _update_joystick(screen_position: Vector2) -> void:
+	if not is_instance_valid(joystick_base):
+		return
+	var center := joystick_base.global_position + joystick_base.size * 0.5
+	var offset := screen_position - center
+	var radius := 48.0
+	if offset.length() > radius:
+		offset = offset.normalized() * radius
+	joystick_knob.position = joystick_base.size * 0.5 - joystick_knob.size * 0.5 + offset
+	var strength := offset / radius
+	_set_move_action("move_right", maxf(strength.x, 0.0))
+	_set_move_action("move_left", maxf(-strength.x, 0.0))
+	_set_move_action("move_back", maxf(strength.y, 0.0))
+	_set_move_action("move_forward", maxf(-strength.y, 0.0))
+
+func _set_move_action(action: String, strength: float) -> void:
+	if strength > 0.08:
+		Input.action_press(action, strength)
+	else:
+		Input.action_release(action)
+
+func _reset_joystick() -> void:
+	if is_instance_valid(joystick_knob):
+		joystick_knob.position = joystick_base.size * 0.5 - joystick_knob.size * 0.5
+	for action in ["move_left", "move_right", "move_forward", "move_back"]:
+		Input.action_release(action)
+
+func _rotate_camera(delta_position: Vector2) -> void:
+	if not is_instance_valid(player_ref) or not is_instance_valid(player_ref.camera_pivot):
+		return
+	player_ref.camera_pivot.rotation.y -= delta_position.x * camera_sensitivity
+	player_ref.camera_pivot.rotation.x = clampf(
+		player_ref.camera_pivot.rotation.x - delta_position.y * camera_sensitivity,
+		deg_to_rad(-55.0),
+		deg_to_rad(35.0)
+	)
 
 func _on_morph_pressed() -> void:
 	var player := get_node_or_null("Player")

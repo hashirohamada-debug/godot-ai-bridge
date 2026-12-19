@@ -756,6 +756,12 @@ func _create_mobile_controls() -> void:
 	jump_button.button_up.connect(_release_action.bind("jump"))
 	layer.add_child(jump_button)
 
+	# Habilidades de metamorfose: ficam no alto à esquerda, sem cobrir os analógicos.
+	_create_ability_button(layer, "FORMA", Vector2(18, 82), Color(0.35, 0.78, 0.95), _on_form_pressed)
+	_create_ability_button(layer, "OBJETO", Vector2(112, 82), Color(0.62, 0.48, 0.95), _on_morph_pressed)
+	dissolve_button = _create_ability_button(layer, "DESMONTAR", Vector2(18, 132), Color(0.95, 0.58, 0.25), _on_dissolve_pressed)
+	_create_ability_button(layer, "ABSORVER", Vector2(112, 132), Color(0.18, 0.86, 0.72), _try_absorb_nearest)
+
 	var title := Label.new()
 	title.text = "GORILLA MOVEMENT"
 	title.set_anchors_preset(Control.PRESET_TOP_LEFT)
@@ -785,6 +791,19 @@ func _create_mobile_controls() -> void:
 	target_label.add_theme_color_override("font_color", Color(0.88, 0.93, 0.98))
 	layer.add_child(target_label)
 
+
+func _create_ability_button(layer: CanvasLayer, caption: String, button_position: Vector2, accent: Color, callback: Callable) -> Button:
+	var button := Button.new()
+	button.text = caption
+	button.position = button_position
+	button.custom_minimum_size = Vector2(88, 42)
+	button.focus_mode = Control.FOCUS_NONE
+	button.mouse_filter = Control.MOUSE_FILTER_STOP
+	_style_touch_button(button, accent)
+	button.add_theme_font_size_override("font_size", 10)
+	button.pressed.connect(callback)
+	layer.add_child(button)
+	return button
 
 func _style_touch_button(button: Button, accent: Color) -> void:
 	button.add_theme_color_override("font_color", Color(0.91, 0.97, 1.0))
@@ -823,7 +842,7 @@ func _update_joystick_default_position() -> void:
 	if is_instance_valid(joystick_knob):
 		joystick_knob.position = (joystick_base.size - joystick_knob.size) * 0.5
 
-func _input(event: InputEvent) -> void:
+func _unhandled_input(event: InputEvent) -> void:
 	var screen_size: Vector2 = get_viewport().get_visible_rect().size
 	if event is InputEventScreenTouch:
 		if event.pressed:
@@ -914,6 +933,8 @@ func _rotate_camera(delta_position: Vector2) -> void:
 func _on_dissolve_pressed() -> void:
 	if is_instance_valid(player_ref):
 		player_ref.call("toggle_dissolve")
+		if is_instance_valid(dissolve_button):
+			dissolve_button.text = "RECONSTRUIR" if bool(player_ref.get("dissolved")) else "DESMONTAR"
 
 func _on_form_pressed() -> void:
 	if is_instance_valid(player_ref):

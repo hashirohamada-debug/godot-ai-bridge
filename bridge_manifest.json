@@ -57,6 +57,72 @@
     },
     {
       "path": "addons/TOOLS_README.md"
+    },
+    {
+      "path": "addons/fast_pool/plugin.cfg"
+    },
+    {
+      "path": "addons/fast_pool/plugin.gd"
+    },
+    {
+      "path": "addons/fast_pool/src/object_pool.gd"
+    },
+    {
+      "path": "addons/fast_pool/src/object_pool_manager.gd"
+    },
+    {
+      "path": "addons/fast_pool/src/object_pool_wrapper.gd"
+    },
+    {
+      "path": "addons/fast_pool/README.md"
+    },
+    {
+      "path": "addons/fast_pool/LICENSE"
+    },
+    {
+      "path": "addons/savekit/plugin.cfg"
+    },
+    {
+      "path": "addons/savekit/plugin.gd"
+    },
+    {
+      "path": "addons/savekit/save_manager.gd"
+    },
+    {
+      "path": "addons/savekit/save_game_file.gd"
+    },
+    {
+      "path": "addons/savekit/serializer.gd"
+    },
+    {
+      "path": "addons/savekit/deserializer.gd"
+    },
+    {
+      "path": "addons/savekit/reflection_utils.gd"
+    },
+    {
+      "path": "addons/savekit/resource.gd"
+    },
+    {
+      "path": "addons/savekit/json_serializer.gd"
+    },
+    {
+      "path": "addons/savekit/json_deserializer.gd"
+    },
+    {
+      "path": "addons/savekit/binary_serializer.gd"
+    },
+    {
+      "path": "addons/savekit/binary_deserializer.gd"
+    },
+    {
+      "path": "addons/savekit/resource_utils.gd"
+    },
+    {
+      "path": "addons/savekit/README.md"
+    },
+    {
+      "path": "addons/savekit/LICENSE"
     }
   ]
 }

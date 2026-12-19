@@ -11,6 +11,7 @@ const JOYSTICK_RADIUS := 48.0
 var player_ref: CharacterBody3D
 var bots: Array[Node3D] = []
 var pellets: Array[Node3D] = []
+var inactive_pellets: Array[Node3D] = []
 var joystick_finger := -1
 var camera_finger := -1
 var camera_last_position := Vector2.ZERO
@@ -41,6 +42,7 @@ func _ready() -> void:
 	_setup_environment()
 	_create_arena()
 	_create_player()
+	_load_progress()
 	_create_pellets()
 	_create_bots()
 	_create_mobile_controls()
@@ -222,12 +224,51 @@ func _create_player() -> void:
 	player_ref.position = Vector3(0.0, 0.2, 0.0)
 	add_child(player_ref)
 
+func _load_progress() -> void:
+	var config := ConfigFile.new()
+	if config.load("user://bio_arena_progress.cfg") != OK:
+		return
+	score = maxi(0, int(config.get_value("progress", "score", 0)))
+	player_level = clampi(int(config.get_value("progress", "level", 1)), 1, 50)
+	xp = maxi(0, int(config.get_value("progress", "xp", 0)))
+	xp_next = 35 + player_level * 13
+	if xp >= xp_next:
+		xp = xp_next - 1
+	if is_instance_valid(player_ref):
+		player_ref.call("set_growth_level", player_level)
+		var saved_skin := clampi(int(config.get_value("appearance", "skin", 0)), 0, 5)
+		for i in range(saved_skin):
+			player_ref.call("cycle_skin")
+		var saved_form := clampi(int(config.get_value("appearance", "form", 0)), 0, 4)
+		for i in range(saved_form):
+			player_ref.call("cycle_form")
+
+func _save_progress() -> void:
+	var config := ConfigFile.new()
+	config.set_value("progress", "score", score)
+	config.set_value("progress", "level", player_level)
+	config.set_value("progress", "xp", xp)
+	if is_instance_valid(player_ref):
+		config.set_value("appearance", "skin", int(player_ref.get("skin_index")))
+		config.set_value("appearance", "form", int(player_ref.get("current_form")))
+	config.save("user://bio_arena_progress.cfg")
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		_save_progress()
+
 func _create_pellets() -> void:
 	for i in range(PELLET_COUNT):
 		_spawn_pellet()
 
 func _spawn_pellet() -> void:
-	var pellet := Node3D.new()
+	var pellet: Node3D
+	if not inactive_pellets.is_empty():
+		pellet = inactive_pellets.pop_back()
+		pellet.visible = true
+		pellet.process_mode = Node.PROCESS_MODE_INHERIT
+	else:
+		pellet = Node3D.new()
 	pellet.name = "BioOrb"
 	var tier := rng.randi_range(1, 4)
 	var radius := 0.22 + float(tier) * 0.075
@@ -257,10 +298,14 @@ func _spawn_pellet() -> void:
 func _collect_pellet(pellet: Node3D) -> void:
 	var gained := int(pellet.get_meta("xp", 5))
 	pellets.erase(pellet)
-	pellet.queue_free()
+	pellet.visible = false
+	pellet.process_mode = Node.PROCESS_MODE_DISABLED
+	pellet.position = Vector3(0.0, -1000.0, 0.0)
+	inactive_pellets.append(pellet)
 	score += gained
 	_add_xp(gained)
 	_spawn_pellet()
+	_save_progress()
 	_update_hud()
 
 func _add_xp(gained: int) -> void:

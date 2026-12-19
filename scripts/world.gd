@@ -319,7 +319,7 @@ func _reset_joystick() -> void:
 		Input.action_release(action)
 
 func _rotate_camera(delta_position: Vector2) -> void:
-	if not is_instance_valid(player_ref) or not is_instance_valid(player_ref.camera_pivot):
+	if not is_instance_valid(player_ref):
 		return
 	player_ref.call("rotate_camera", delta_position)
 

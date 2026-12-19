@@ -759,6 +759,7 @@ func _create_mobile_controls() -> void:
 
 	# Habilidades de metamorfose: ficam no alto à esquerda, sem cobrir os analógicos.
 	_create_ability_button(layer, "FORMA", Vector2(18, 82), Color(0.35, 0.78, 0.95), _on_form_pressed)
+	_create_ability_button(layer, "SKIN", Vector2(206, 82), Color(0.96, 0.72, 0.28), _on_skin_pressed)
 	_create_ability_button(layer, "OBJETO", Vector2(112, 82), Color(0.62, 0.48, 0.95), _on_morph_pressed)
 	dissolve_button = _create_ability_button(layer, "DESMONTAR", Vector2(18, 132), Color(0.95, 0.58, 0.25), _on_dissolve_pressed)
 	_create_ability_button(layer, "ABSORVER", Vector2(112, 132), Color(0.18, 0.86, 0.72), _try_absorb_nearest)

@@ -100,8 +100,6 @@ func _update_voxel_transforms() -> void:
 		else:
 			p = scatter_positions[i].lerp(target_positions[i], _ease((t - 0.42) / 0.58))
 		var scale_factor := 0.68 if current_form == 3 else 1.0
-		if current_form == 0:
-			scale_factor = maxf(0.001, 1.0 - t)
 		var transform := Transform3D(Basis().scaled(Vector3.ONE * scale_factor), p)
 		mm.set_instance_transform(i, transform)
 

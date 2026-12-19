@@ -75,7 +75,7 @@ func cycle_form() -> void:
 		return
 	custom_object_active = false
 	var next_form := (current_form + 1) % form_names.size()
-	_start_morph(_build_form_positions(current_form), _build_form_positions(next_form))
+	_start_morph(_copy_positions(current_positions), _build_form_positions(next_form))
 	current_form = next_form
 	_set_form_label()
 
@@ -110,6 +110,7 @@ func toggle_dissolve() -> void:
 				cos(float(i) * 5.77) * 2.1
 			)
 	else:
+		custom_object_active = false
 		_start_morph(_copy_positions(current_positions), _build_form_positions(current_form))
 
 func _start_morph(from_positions: Array[Vector3], to_positions: Array[Vector3]) -> void:

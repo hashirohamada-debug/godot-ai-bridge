@@ -103,6 +103,7 @@ func _physics_process(delta: float) -> void:
 				if is_instance_valid(rival_visual):
 					var rival_scale := 0.72 + float(int(bot.get_meta("level"))) * 0.055
 					rival_visual.scale = Vector3.ONE * rival_scale
+				_save_progress()
 				if is_instance_valid(hud_target):
 					hud_target.text = "RIVAL ABSORVIDO  +%d MASSA" % reward
 			else:

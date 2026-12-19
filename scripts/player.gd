@@ -16,6 +16,8 @@ var humanoid_collision: Shape3D
 var form_label: Label
 var character_parts: Array[MeshInstance3D] = []
 var current_form := 0
+var skin_index := 0
+var skin_names := ["NÚCLEO", "ESPECTRO", "BIOFERRO"]
 var morphing := false
 var morph_time := 0.0
 var morph_duration := 1.05
@@ -43,8 +45,14 @@ func _physics_process(delta: float) -> void:
 	var input_vector := Vector2(
 		Input.get_action_strength("move_right") - Input.get_action_strength("move_left"),
 		Input.get_action_strength("move_back") - Input.get_action_strength("move_forward")
-	).normalized()
-	var move_direction := Vector3(input_vector.x, 0.0, input_vector.y).rotated(Vector3.UP, camera_pivot.rotation.y)
+	).limit_length(1.0)
+	var camera_forward := -camera.global_transform.basis.z
+	camera_forward.y = 0.0
+	camera_forward = camera_forward.normalized()
+	var camera_right := camera.global_transform.basis.x
+	camera_right.y = 0.0
+	camera_right = camera_right.normalized()
+	var move_direction := (camera_right * input_vector.x - camera_forward * input_vector.y).normalized()
 	if move_direction.length() > 0.01:
 		velocity.x = move_direction.x * WALK_SPEED
 		velocity.z = move_direction.z * WALK_SPEED
@@ -70,6 +78,35 @@ func _process(delta: float) -> void:
 	if dissolved:
 		dissolve_time += delta
 		_update_dissolve()
+
+func cycle_skin() -> void:
+	skin_index = (skin_index + 1) % skin_names.size()
+	_apply_skin_palette()
+	_set_form_label()
+
+func _apply_skin_palette() -> void:
+	if voxel_visual == null or voxel_visual.multimesh == null:
+		return
+	var mm := voxel_visual.multimesh
+	for i in range(VOXEL_COUNT):
+		var part := i % 6
+		var color := Color(0.075, 0.105, 0.14)
+		match skin_index:
+			0: # NÚCLEO: grafite, ciano e âmbar.
+				color = Color(0.075, 0.105, 0.14)
+				if part == 4 or part == 5:
+					color = Color(0.08, 0.72, 0.82) if i % 4 != 0 else Color(1.0, 0.48, 0.12)
+			1: # ESPECTRO: porcelana escura, violeta e magenta.
+				color = Color(0.24, 0.22, 0.32)
+				if part == 4 or part == 5:
+					color = Color(0.58, 0.30, 0.95) if i % 4 != 0 else Color(0.95, 0.22, 0.62)
+			2: # BIOFERRO: verde mineral, cobre e jade.
+				color = Color(0.12, 0.22, 0.17)
+				if part == 4 or part == 5:
+					color = Color(0.12, 0.72, 0.48) if i % 4 != 0 else Color(0.82, 0.43, 0.19)
+		if i % 11 == 0:
+			color = color.lightened(0.24)
+		mm.set_instance_color(i, color)
 
 func cycle_form() -> void:
 	if morphing:
@@ -371,15 +408,8 @@ func _add_voxel_system() -> void:
 	material.metallic_specular = 0.78
 	voxel_visual.material_override = material
 	add_child(voxel_visual)
-	# Skin "Núcleo": placas grafite com circuitos ciano e pontos de energia âmbar.
-	for i in range(VOXEL_COUNT):
-		var part := i % 6
-		var color := Color(0.075, 0.105, 0.14)
-		if part == 4 or part == 5:
-			color = Color(0.08, 0.72, 0.82) if i % 4 != 0 else Color(1.0, 0.48, 0.12)
-		elif i % 11 == 0:
-			color = Color(0.22, 0.31, 0.37)
-		mm.set_instance_color(i, color)
+	# Paleta aplicada por instância para manter o visual leve no celular.
+	_apply_skin_palette()
 
 func _add_humanoid_collision() -> void:
 	collision_node = CollisionShape3D.new()
@@ -413,10 +443,8 @@ func rotate_camera(delta_position: Vector2) -> void:
 func _set_form_label() -> void:
 	if not is_instance_valid(form_label):
 		return
-	if custom_object_active:
-		form_label.text = "FORMA: " + custom_object_name
-	else:
-		form_label.text = "FORMA: " + form_names[current_form]
+	var form_text := custom_object_name if custom_object_active else form_names[current_form]
+	form_label.text = "FORMA: " + form_text + "  |  SKIN: " + skin_names[skin_index]
 
 func _smooth(t: float) -> float:
 	var x := clampf(t, 0.0, 1.0)

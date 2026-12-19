@@ -2,7 +2,7 @@
 extends EditorPlugin
 
 const SAVE_MANAGER_AUTOLOAD_NAME := "SaveManager"
-const SAVE_MANAGER_PATH := "save_manager.gd"
+const SAVE_MANAGER_PATH := "res://addons/savekit/save_manager.gd"
 
 func _enable_plugin() -> void:
 	add_autoload_singleton(SAVE_MANAGER_AUTOLOAD_NAME, SAVE_MANAGER_PATH)

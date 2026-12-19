@@ -256,6 +256,8 @@ func _save_progress() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		_save_progress()
+	elif what == NOTIFICATION_WM_SIZE_CHANGED and is_instance_valid(joystick_base):
+		_update_touch_positions()
 
 func _create_pellets() -> void:
 	for i in range(PELLET_COUNT):
@@ -269,30 +271,36 @@ func _spawn_pellet() -> void:
 		pellet.process_mode = Node.PROCESS_MODE_INHERIT
 	else:
 		pellet = Node3D.new()
-	pellet.name = "BioOrb"
+		pellet.name = "BioOrb"
+		add_child(pellet)
 	var tier := rng.randi_range(1, 4)
 	var radius := 0.22 + float(tier) * 0.075
 	var colors := [Color("#62e6d0"), Color("#70c7ff"), Color("#d18aff"), Color("#ffbd68")]
-	var orb := MeshInstance3D.new()
-	var mesh := SphereMesh.new()
+	var orb := pellet.get_node_or_null("Orb") as MeshInstance3D
+	if orb == null:
+		orb = MeshInstance3D.new()
+		orb.name = "Orb"
+		orb.mesh = SphereMesh.new()
+		pellet.add_child(orb)
+	var mesh := orb.mesh as SphereMesh
 	mesh.radius = radius
 	mesh.height = radius * 2.0
-	orb.mesh = mesh
 	orb.material_override = _mat(colors[tier - 1], 0.28, 1.0)
-	pellet.add_child(orb)
-	var halo := MeshInstance3D.new()
-	var halo_mesh := TorusMesh.new()
+	var halo := pellet.get_node_or_null("Halo") as MeshInstance3D
+	if halo == null:
+		halo = MeshInstance3D.new()
+		halo.name = "Halo"
+		halo.mesh = TorusMesh.new()
+		pellet.add_child(halo)
+	var halo_mesh := halo.mesh as TorusMesh
 	halo_mesh.inner_radius = radius * 1.18
 	halo_mesh.outer_radius = radius * 1.28
-	halo.mesh = halo_mesh
 	halo.material_override = _mat(colors[tier - 1], 0.35, 0.65)
-	pellet.add_child(halo)
 	var angle := rng.randf_range(0.0, TAU)
 	var distance := sqrt(rng.randf()) * (ARENA_RADIUS - 7.0)
 	pellet.position = Vector3(cos(angle) * distance, 0.85, sin(angle) * distance)
 	pellet.set_meta("xp", 4 + tier * 3)
 	pellet.set_meta("tier", tier)
-	add_child(pellet)
 	pellets.append(pellet)
 
 func _collect_pellet(pellet: Node3D) -> void:
@@ -490,10 +498,6 @@ func _update_touch_positions() -> void:
 	camera_knob.position = (camera_base.size - camera_knob.size) * 0.5
 	joystick_default_position = joystick_base.position
 	camera_default_position = camera_base.position
-
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_SIZE_CHANGED and is_instance_valid(joystick_base):
-		_update_touch_positions()
 
 func _unhandled_input(event: InputEvent) -> void:
 	var viewport_size := get_viewport().get_visible_rect().size

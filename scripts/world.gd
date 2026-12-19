@@ -1,942 +1,509 @@
 extends Node3D
+## Arena IO em terceira pessoa: preserva o controlador original e adiciona coleta,
+## crescimento, rivais locais, ranking e controles touch independentes.
 
 const PLAYER_SCRIPT = preload("res://scripts/player.gd")
-const MOBILE_JOYSTICK_SCRIPT = preload("res://addons/touch_controls_pro/VirtualJoystick.gd")
+const ARENA_RADIUS := 62.0
+const PELLET_COUNT := 150
+const BOT_COUNT := 9
+const JOYSTICK_RADIUS := 48.0
 
-var player_ref: Node
+var player_ref: CharacterBody3D
+var bots: Array[Node3D] = []
+var pellets: Array[Node3D] = []
 var joystick_finger := -1
 var camera_finger := -1
-var joystick_origin := Vector2.ZERO
 var camera_last_position := Vector2.ZERO
 var joystick_base: Panel
 var joystick_knob: Panel
-var camera_joystick_base: Panel
-var camera_joystick_knob: Panel
-var mobile_joystick: Control
-var camera_sensitivity := 0.0042
-var joystick_default_position := Vector2(24, 24)
-var joystick_radius := 66.0
-var collected_cores: int = 0
-var core_label: Label
-var mission_label: Label
-var extraction_ring: MeshInstance3D
-var shard_nodes: Array[Node3D] = []
-var extraction_open: bool = false
-var absorb_nodes: Array[Node3D] = []
-var player_level: int = 1
-var player_xp: int = 0
-var xp_to_next: int = 40
-var progression_label: Label
-var target_label: Label
+var camera_base: Panel
+var camera_knob: Panel
+var joystick_default_position := Vector2.ZERO
+var camera_default_position := Vector2.ZERO
+var score := 0
+var player_level := 1
+var xp := 0
+var xp_next := 35
+var hud_score: Label
+var hud_level: Label
+var hud_target: Label
+var hud_rank: Label
+var hud_hint: Label
 var dissolve_button: Button
-var nearest_absorbable: Node3D
-var nearest_distance: float = INF
+var nearest_pellet: Node3D
+var nearest_distance := INF
+var arena_material: StandardMaterial3D
+var rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
+	rng.randomize()
+	_setup_input_map()
 	_setup_environment()
-	_create_ground()
+	_create_arena()
 	_create_player()
-	_create_open_world()
-	_create_absorbables()
+	_create_pellets()
+	_create_bots()
 	_create_mobile_controls()
-	_apply_retro_3d_style()
-	_update_joystick_default_position()
+	_update_hud()
+
+func _physics_process(delta: float) -> void:
+	if not is_instance_valid(player_ref):
+		return
+	var p := player_ref.global_position
+	var flat := Vector2(p.x, p.z)
+	if flat.length() > ARENA_RADIUS - 1.4:
+		var clamped := flat.normalized() * (ARENA_RADIUS - 1.4)
+		player_ref.global_position.x = clamped.x
+		player_ref.global_position.z = clamped.y
+		if player_ref.velocity.x * clamped.x + player_ref.velocity.z * clamped.y > 0.0:
+			player_ref.velocity.x *= -0.22
+			player_ref.velocity.z *= -0.22
+	nearest_pellet = null
+	nearest_distance = INF
+	for i in range(pellets.size() - 1, -1, -1):
+		var pellet := pellets[i]
+		if not is_instance_valid(pellet):
+			pellets.remove_at(i)
+			continue
+		pellet.rotate_y(delta * 1.2)
+		pellet.position.y = 0.85 + sin(float(Time.get_ticks_msec()) * 0.002 + float(i)) * 0.12
+		var d := player_ref.global_position.distance_to(pellet.global_position)
+		if d < nearest_distance:
+			nearest_distance = d
+			nearest_pellet = pellet
+		if d < _player_radius() + 0.85:
+			_collect_pellet(pellet)
+	for bot in bots:
+		if not is_instance_valid(bot):
+			continue
+		var phase := float(bot.get_meta("phase", 0.0))
+		var speed := float(bot.get_meta("speed", 2.0))
+		var target := Vector3(cos(phase + Time.get_ticks_msec() * 0.00012) * 30.0, 0.0, sin(phase + Time.get_ticks_msec() * 0.00012) * 30.0)
+		var direction := target - bot.position
+		direction.y = 0.0
+		if direction.length() > 0.1:
+			bot.position += direction.normalized() * speed * delta
+			bot.look_at(Vector3(target.x, bot.position.y, target.z), Vector3.UP)
+		bot.position.y = 0.05 + sin(Time.get_ticks_msec() * 0.003 + phase) * 0.08
+	_update_hud()
 
 func _process(delta: float) -> void:
-	var tick: float = float(Time.get_ticks_msec()) * 0.001
-	nearest_absorbable = null
-	nearest_distance = INF
 	if is_instance_valid(player_ref):
-		for i in range(absorb_nodes.size() - 1, -1, -1):
-			var item := absorb_nodes[i]
-			if not is_instance_valid(item):
-				absorb_nodes.remove_at(i)
-				continue
-			item.rotation.y += delta * 0.18
-			var bob := float(item.get_meta("bob", 0.0))
-			item.position.y = bob + sin(tick * 1.8 + float(i)) * 0.035
-			var distance: float = player_ref.global_position.distance_to(item.global_position)
-			if distance < nearest_distance:
-				nearest_distance = distance
-				nearest_absorbable = item
-	_update_absorption_hud()
-
-func _setup_environment() -> void:
-	var environment := WorldEnvironment.new()
-	var env := Environment.new()
-	env.background_mode = Environment.BG_SKY
-	var sky := Sky.new()
-	var sky_material := ProceduralSkyMaterial.new()
-	sky_material.sky_top_color = Color(0.20, 0.48, 0.78)
-	sky_material.sky_horizon_color = Color(0.66, 0.82, 0.91)
-	sky_material.ground_bottom_color = Color(0.035, 0.055, 0.06)
-	sky_material.ground_horizon_color = Color(0.20, 0.28, 0.27)
-	sky_material.sun_angle_max = 18.0
-	sky.sky_material = sky_material
-	env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.72, 0.78, 0.88)
-	env.ambient_light_energy = 1.05
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 1.18
-	env.fog_enabled = true
-	env.fog_light_color = Color(0.40, 0.55, 0.58)
-	env.fog_density = 0.004
-	env.glow_enabled = false
-	env.glow_intensity = 0.28
-	env.glow_strength = 0.72
-	environment.environment = env
-	add_child(environment)
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-42, -28, 0)
-	sun.light_energy = 1.65
-	sun.shadow_enabled = true
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	add_child(sun)
-
-func _apply_retro_3d_style() -> void:
-	# Visual retro 3D: materiais foscos, amostragem pixelada e texturas pequenas.
-	var nodes: Array[Node] = []
-	_collect_visual_nodes(self, nodes)
-	for node in nodes:
-		if node is GeometryInstance3D:
-			var visual := node as GeometryInstance3D
-			var material := visual.material_override as StandardMaterial3D
-			if material != null:
-				material.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT
-				material.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-				material.roughness = 1.0
-				material.metallic = 0.0
-				material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
-				material.disable_receive_shadows = false
-
-func _collect_visual_nodes(node: Node, output: Array[Node]) -> void:
-	for child in node.get_children():
-		output.append(child)
-		_collect_visual_nodes(child, output)
-
-func _create_ground() -> void:
-	var ground := MeshInstance3D.new()
-	var mesh := PlaneMesh.new()
-	mesh.size = Vector2(1200, 1200)
-	mesh.subdivide_width = 48
-	mesh.subdivide_depth = 48
-	ground.mesh = mesh
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(0.19, 0.31, 0.19)
-	material.roughness = 0.96
-	material.metallic = 0.02
-	material.albedo_texture = _make_retro_ground_texture()
-	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	material.uv1_scale = Vector3(18, 18, 1)
-	ground.material_override = material
-	ground.position.y = -0.08
-	add_child(ground)
-	var floor_body := StaticBody3D.new()
-	var collision := CollisionShape3D.new()
-	var shape := BoxShape3D.new()
-	shape.size = Vector3(1200, 0.2, 1200)
-	collision.shape = shape
-	collision.position.y = -0.1
-	floor_body.add_child(collision)
-	add_child(floor_body)
-
-func _make_retro_ground_texture() -> Texture2D:
-	# Textura 32x32 com manchas em blocos, repetida no terreno.
-	var image := Image.create(32, 32, false, Image.FORMAT_RGBA8)
-	for y in range(32):
-		for x in range(32):
-			var n := int((x * 17 + y * 29 + x * y * 5) % 7)
-			var color := Color(0.16, 0.25, 0.13)
-			if n == 0 or n == 4:
-				color = Color(0.23, 0.32, 0.16)
-			elif n == 2:
-				color = Color(0.12, 0.20, 0.11)
-			elif n == 6:
-				color = Color(0.29, 0.31, 0.17)
-			image.set_pixel(x, y, color)
-	var texture := ImageTexture.create_from_image(image)
-	return texture
-
-func _create_ground_scatter() -> void:
-	var rock_material := StandardMaterial3D.new()
-	rock_material.albedo_color = Color(0.20, 0.24, 0.22)
-	rock_material.roughness = 1.0
-	var grass_material := StandardMaterial3D.new()
-	grass_material.albedo_color = Color(0.10, 0.25, 0.12)
-	grass_material.roughness = 0.95
-	for i in range(95):
-		var x := float((i * 23) % 83) - 41.0
-		var z := float((i * 31) % 83) - 41.0
-		if Vector2(x - 12.0, z - 9.0).length() < 13.0 or Vector2(x, z).length() < 5.0:
-			continue
-		var prop := MeshInstance3D.new()
-		if i % 3 == 0:
-			var rock := SphereMesh.new()
-			rock.radius = 0.22 + float(i % 4) * 0.07
-			rock.height = rock.radius * 1.35
-			prop.mesh = rock
-			prop.material_override = rock_material
-			prop.position = Vector3(x, rock.radius * 0.55, z)
-			prop.scale = Vector3(1.25, 0.75, 0.9)
-			prop.name = "Pedra_%02d" % i
-		else:
-			var tuft := PrismMesh.new()
-			tuft.size = Vector3(0.16, 0.55 + float(i % 4) * 0.08, 0.16)
-			prop.mesh = tuft
-			prop.material_override = grass_material
-			prop.position = Vector3(x, 0.25, z)
-			prop.rotation.y = float(i) * 0.73
-			prop.name = "Vegetacao_%02d" % i
-		add_child(prop)
-
-func _create_water() -> void:
-	var water := MeshInstance3D.new()
-	var mesh := PlaneMesh.new()
-	mesh.size = Vector2(22, 16)
-	mesh.subdivide_width = 24
-	mesh.subdivide_depth = 18
-	water.mesh = mesh
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(0.025, 0.30, 0.43, 0.9)
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.metallic = 0.24
-	material.roughness = 0.12
-	material.clearcoat_enabled = true
-	material.clearcoat = 0.72
-	material.emission_enabled = true
-	material.emission = Color(0.01, 0.08, 0.12)
-	water.material_override = material
-	water.position = Vector3(12, 0.035, 9)
-	add_child(water)
-	var shore := MeshInstance3D.new()
-	var shore_mesh := TorusMesh.new()
-	shore_mesh.inner_radius = 10.4
-	shore_mesh.outer_radius = 11.0
-	shore.mesh = shore_mesh
-	shore.scale = Vector3(1.0, 0.12, 0.72)
-	shore.position = Vector3(12, 0.02, 9)
-	var shore_material := StandardMaterial3D.new()
-	shore_material.albedo_color = Color(0.38, 0.36, 0.25)
-	shore_material.roughness = 1.0
-	shore.material_override = shore_material
-	add_child(shore)
-
-func _create_trees() -> void:
-	for i in range(30):
-		var x := float((i * 17) % 75) - 37.0
-		var z := float((i * 29) % 75) - 37.0
-		if Vector2(x - 12.0, z - 9.0).length() < 15.0:
-			continue
-		var tree := Node3D.new()
-		tree.name = "Árvore_%02d" % i
-		tree.position = Vector3(x, 0, z)
-		add_child(tree)
-		var trunk := MeshInstance3D.new()
-		trunk.name = "Tronco"
-		var trunk_mesh := CylinderMesh.new()
-		trunk_mesh.top_radius = 0.20
-		trunk_mesh.bottom_radius = 0.36
-		trunk_mesh.height = 2.7
-		trunk.mesh = trunk_mesh
-		trunk.position.y = 1.35
-		var bark := StandardMaterial3D.new()
-		bark.albedo_color = Color(0.19, 0.105, 0.065)
-		bark.roughness = 0.94
-		trunk.material_override = bark
-		tree.add_child(trunk)
-		var leaf_material := StandardMaterial3D.new()
-		leaf_material.albedo_color = Color(0.055, 0.22 + float(i % 4) * 0.035, 0.12)
-		leaf_material.roughness = 0.88
-		for cluster in range(5):
-			var leaves := MeshInstance3D.new()
-			leaves.name = "Copa_%d" % cluster
-			var leaves_mesh := SphereMesh.new()
-			leaves_mesh.radius = 0.92 if cluster == 0 else 0.68
-			leaves_mesh.height = 1.5 if cluster == 0 else 1.1
-			leaves.mesh = leaves_mesh
-			var angle := float(cluster) * TAU / 4.0
-			if cluster == 0:
-				leaves.position = Vector3(0, 3.15, 0)
-			else:
-				leaves.position = Vector3(cos(angle) * 0.62, 2.75 + float(cluster % 2) * 0.24, sin(angle) * 0.62)
-			leaves.material_override = leaf_material
-			tree.add_child(leaves)
-
-func _create_animals() -> void:
-	for i in range(5):
-		var animal := Node3D.new()
-		animal.position = Vector3(-10.0 + i * 3.2, 0, -7.0 - (i % 2) * 3.0)
-		add_child(animal)
-		var body := MeshInstance3D.new()
-		var body_mesh := SphereMesh.new()
-		body_mesh.radius = 0.65
-		body_mesh.height = 1.0
-		body.mesh = body_mesh
-		body.scale = Vector3(1.25, 0.8, 0.8)
-		body.position.y = 0.72
-		var fur: StandardMaterial3D = StandardMaterial3D.new()
-		fur.albedo_color = Color(0.88, 0.84, 0.72)
-		body.material_override = fur
-		animal.add_child(body)
-		var head := MeshInstance3D.new()
-		var head_mesh := SphereMesh.new()
-		head_mesh.radius = 0.32
-		head_mesh.height = 0.58
-		head.mesh = head_mesh
-		head.position = Vector3(0.62, 0.95, -0.12)
-		head.material_override = fur
-		animal.add_child(head)
-
-func _create_arena_boundaries() -> void:
-	var wall_material := StandardMaterial3D.new()
-	wall_material.albedo_color = Color(0.075, 0.095, 0.11)
-	wall_material.roughness = 1.0
-	_add_boundary_wall(Vector3(0, 1.5, -32), Vector3(64, 3, 1), wall_material)
-	_add_boundary_wall(Vector3(0, 1.5, 32), Vector3(64, 3, 1), wall_material)
-	_add_boundary_wall(Vector3(-32, 1.5, 0), Vector3(1, 3, 64), wall_material)
-	_add_boundary_wall(Vector3(32, 1.5, 0), Vector3(1, 3, 64), wall_material)
-
-func _add_boundary_wall(wall_position: Vector3, wall_size: Vector3, material: Material) -> void:
-	var body := StaticBody3D.new()
-	body.position = wall_position
-	var visual := MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = wall_size
-	visual.mesh = mesh
-	visual.material_override = material
-	body.add_child(visual)
-	var collision := CollisionShape3D.new()
-	var shape := BoxShape3D.new()
-	shape.size = wall_size
-	collision.shape = shape
-	body.add_child(collision)
-	add_child(body)
-
-func _create_shards() -> void:
-	var positions: Array[Vector3] = [
-		Vector3(-12, 0, -10),
-		Vector3(13, 0, -9),
-		Vector3(-10, 0, 16)
-	]
-	for i in range(positions.size()):
-		var shard := Area3D.new()
-		shard.name = "Nucleo_%d" % (i + 1)
-		shard.position = positions[i]
-		shard.collision_layer = 0
-		shard.collision_mask = 1
-		var collision := CollisionShape3D.new()
-		var sphere_shape := SphereShape3D.new()
-		sphere_shape.radius = 1.25
-		collision.shape = sphere_shape
-		collision.position.y = 0.9
-		shard.add_child(collision)
-
-		var crystal := MeshInstance3D.new()
-		var crystal_mesh := SphereMesh.new()
-		crystal_mesh.radius = 0.48
-		crystal_mesh.height = 0.96
-		crystal.mesh = crystal_mesh
-		crystal.position.y = 0.9
-		var crystal_material := StandardMaterial3D.new()
-		crystal_material.albedo_color = Color(0.08, 0.72, 0.9)
-		crystal_material.emission_enabled = true
-		crystal_material.emission = Color(0.025, 0.42, 0.72)
-		crystal_material.emission_energy_multiplier = 1.8
-		crystal_material.metallic = 0.25
-		crystal_material.roughness = 0.28
-		crystal.material_override = crystal_material
-		shard.add_child(crystal)
-
-		var orbit := MeshInstance3D.new()
-		var orbit_mesh := TorusMesh.new()
-		orbit_mesh.inner_radius = 0.62
-		orbit_mesh.outer_radius = 0.68
-		orbit.mesh = orbit_mesh
-		orbit.position.y = 0.9
-		var orbit_material := StandardMaterial3D.new()
-		orbit_material.albedo_color = Color(0.18, 0.8, 0.95)
-		orbit_material.emission_enabled = true
-		orbit_material.emission = Color(0.04, 0.35, 0.55)
-		orbit.material_override = orbit_material
-		shard.add_child(orbit)
-
-		shard.body_entered.connect(_on_shard_body_entered.bind(shard))
-		add_child(shard)
-		shard_nodes.append(shard)
-
-func _on_shard_body_entered(body: Node3D, shard: Area3D) -> void:
-	if body != player_ref or not is_instance_valid(shard):
-		return
-	shard_nodes.erase(shard)
-	shard.queue_free()
-	collected_cores = mini(collected_cores + 1, 3)
-	if is_instance_valid(core_label):
-		core_label.text = "NÚCLEOS  %d / 3" % collected_cores
-	if is_instance_valid(player_ref):
-		player_ref.call("play_absorb_feedback")
-	if collected_cores >= 3:
-		extraction_open = true
-		if is_instance_valid(mission_label):
-			mission_label.text = "PORTAL ATIVO: alcance a extração"
-		if is_instance_valid(extraction_ring):
-			var portal_material := extraction_ring.material_override as StandardMaterial3D
-			if portal_material != null:
-				portal_material.albedo_color = Color(0.12, 0.95, 0.48)
-				portal_material.emission = Color(0.04, 0.85, 0.28)
-	else:
-		if is_instance_valid(mission_label):
-			mission_label.text = "NÚCLEO ABSORVIDO — continue explorando"
-
-func _create_extraction_portal() -> void:
-	var portal := Area3D.new()
-	portal.name = "ExtractionPortal"
-	portal.position = Vector3(0, 0, -25)
-	portal.collision_layer = 0
-	portal.collision_mask = 1
-	var collision := CollisionShape3D.new()
-	var cylinder := CylinderShape3D.new()
-	cylinder.radius = 2.1
-	cylinder.height = 3.2
-	collision.shape = cylinder
-	collision.position.y = 1.5
-	portal.add_child(collision)
-
-	extraction_ring = MeshInstance3D.new()
-	var ring_mesh := TorusMesh.new()
-	ring_mesh.inner_radius = 1.45
-	ring_mesh.outer_radius = 1.72
-	extraction_ring.mesh = ring_mesh
-	extraction_ring.rotation.x = PI * 0.5
-	extraction_ring.position.y = 1.55
-	var ring_material := StandardMaterial3D.new()
-	ring_material.albedo_color = Color(0.08, 0.24, 0.34)
-	ring_material.emission_enabled = true
-	ring_material.emission = Color(0.02, 0.12, 0.2)
-	ring_material.emission_energy_multiplier = 1.4
-	extraction_ring.material_override = ring_material
-	portal.add_child(extraction_ring)
-	portal.body_entered.connect(_on_extraction_body_entered)
-	add_child(portal)
-
-func _on_extraction_body_entered(body: Node3D) -> void:
-	if body != player_ref:
-		return
-	if extraction_open:
-		if is_instance_valid(mission_label):
-			mission_label.text = "BETA CONCLUÍDA — EXTRAÇÃO REALIZADA"
-	else:
-		if is_instance_valid(mission_label):
-			mission_label.text = "EXTRAÇÃO BLOQUEADA — faltam núcleos"
-
-
-func _create_open_world() -> void:
-	# Mapa amplo sem muralhas: clareiras, bosque, lago e marcos distantes.
-	_create_water()
-	_create_trees()
-	_create_animals()
-	_create_ground_scatter()
-	_create_car()
-	var ridge_material := StandardMaterial3D.new()
-	ridge_material.albedo_color = Color(0.22, 0.27, 0.25)
-	ridge_material.roughness = 1.0
-	for i in range(18):
-		var ridge := MeshInstance3D.new()
-		var rock := SphereMesh.new()
-		rock.radius = 7.0 + float(i % 5) * 2.2
-		rock.height = rock.radius * 1.25
-		ridge.mesh = rock
-		ridge.scale = Vector3(1.8, 0.9, 1.1)
-		ridge.position = Vector3(float((i * 137) % 900) - 450.0, rock.radius * 0.45 - 1.0, float((i * 211) % 900) - 450.0)
-		ridge.material_override = ridge_material
-		ridge.name = "Montanha_Distante_%02d" % i
-		add_child(ridge)
-
-func _create_absorbables() -> void:
-	# Objetos organizados por tamanho; cada região oferece uma progressão de escala.
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 740219
-	var tiers := [
-		{"name":"FRAGMENTO", "tier":1, "xp":8, "count":44, "radius":0.20, "color":Color(0.42,0.68,0.78)},
-		{"name":"PEDRA", "tier":2, "xp":18, "count":34, "radius":0.48, "color":Color(0.48,0.49,0.43)},
-		{"name":"ARBUSTO", "tier":3, "xp":32, "count":25, "radius":0.82, "color":Color(0.18,0.48,0.20)},
-		{"name":"ÁRVORE", "tier":4, "xp":55, "count":18, "radius":1.65, "color":Color(0.12,0.34,0.16)},
-		{"name":"ROCHA GIGANTE", "tier":5, "xp":90, "count":12, "radius":3.2, "color":Color(0.36,0.39,0.38)},
-		{"name":"ESTRUTURA", "tier":6, "xp":150, "count":7, "radius":5.0, "color":Color(0.45,0.34,0.23)},
-		{"name":"NÚCLEO DO MUNDO", "tier":7, "xp":500, "count":1, "radius":14.0, "color":Color(0.12,0.58,0.82)}
-	]
-	for tier_data in tiers:
-		for i in range(int(tier_data["count"])):
-			var item := Node3D.new()
-			item.name = "%s_T%d_%02d" % [tier_data["name"], int(tier_data["tier"]), i]
-			var angle := rng.randf_range(0.0, TAU)
-			var distance := rng.randf_range(12.0, 390.0)
-			if int(tier_data["tier"]) == 7:
-				item.position = Vector3(470.0, 0.0, -470.0)
-			else:
-				item.position = Vector3(cos(angle) * distance, 0.0, sin(angle) * distance)
-			item.set_meta("tier", int(tier_data["tier"]))
-			item.set_meta("xp", int(tier_data["xp"]))
-			item.set_meta("display_name", str(tier_data["name"]))
-			item.set_meta("bob", 0.04 if int(tier_data["tier"]) <= 2 else 0.0)
-			var visual := MeshInstance3D.new()
-			var material := StandardMaterial3D.new()
-			material.albedo_color = tier_data["color"]
-			material.roughness = 0.94
-			visual.material_override = material
-			match int(tier_data["tier"]):
-				1:
-					var fragment_mesh := BoxMesh.new()
-					fragment_mesh.size = Vector3.ONE * 0.38
-					visual.mesh = fragment_mesh
-					visual.rotation_degrees = Vector3(18, 24, 12)
-				2:
-					var stone_mesh := SphereMesh.new()
-					stone_mesh.radius = 0.48
-					stone_mesh.height = 0.86
-					visual.mesh = stone_mesh
-					visual.position.y = 0.45
-				3:
-					var bush_mesh := SphereMesh.new()
-					bush_mesh.radius = 0.82
-					bush_mesh.height = 1.2
-					visual.mesh = bush_mesh
-					visual.scale = Vector3(1.1, 0.8, 1.1)
-					visual.position.y = 0.65
-				4:
-					var trunk := MeshInstance3D.new()
-					var trunk_mesh := CylinderMesh.new()
-					trunk_mesh.top_radius = 0.22
-					trunk_mesh.bottom_radius = 0.38
-					trunk_mesh.height = 2.8
-					trunk.mesh = trunk_mesh
-					trunk.position.y = 1.4
-					trunk.material_override = material
-					item.add_child(trunk)
-					var crown := MeshInstance3D.new()
-					var crown_mesh := SphereMesh.new()
-					crown_mesh.radius = 1.25
-					crown_mesh.height = 2.1
-					crown.mesh = crown_mesh
-					crown.position.y = 3.0
-					crown.material_override = material
-					item.add_child(crown)
-				5:
-					var giant_rock_mesh := SphereMesh.new()
-					giant_rock_mesh.radius = 3.2
-					giant_rock_mesh.height = 4.0
-					visual.mesh = giant_rock_mesh
-					visual.position.y = 1.7
-				6:
-					var structure_mesh := BoxMesh.new()
-					structure_mesh.size = Vector3(5.0, 4.0, 5.0)
-					visual.mesh = structure_mesh
-					visual.position.y = 2.0
-				7:
-					var planet_mesh := SphereMesh.new()
-					planet_mesh.radius = 14.0
-					planet_mesh.height = 28.0
-					visual.mesh = planet_mesh
-					visual.position.y = 14.0
-					var glow_material := material.duplicate() as StandardMaterial3D
-					glow_material.emission_enabled = true
-					glow_material.emission = Color(0.04, 0.34, 0.62)
-					glow_material.emission_energy_multiplier = 1.6
-					visual.material_override = glow_material
-			if visual.mesh != null:
-				item.add_child(visual)
-			add_child(item)
-			absorb_nodes.append(item)
-
-func _update_absorption_hud() -> void:
-	if is_instance_valid(progression_label):
-		progression_label.text = "NÍVEL %d  |  XP %d / %d" % [player_level, player_xp, xp_to_next]
-	if not is_instance_valid(target_label):
-		return
-	if not is_instance_valid(nearest_absorbable):
-		target_label.text = "EXPLORE • MOVIMENTO LIVRE"
-		return
-	var item_tier := int(nearest_absorbable.get_meta("tier", 1))
-	var item_name := str(nearest_absorbable.get_meta("display_name", "OBJETO"))
-	var required_level := _required_level_for_tier(item_tier)
-	if nearest_distance > 8.0:
-		target_label.text = "ALVO: %s — aproxime-se" % item_name
-	elif player_level < required_level:
-		target_label.text = "%s BLOQUEADO — requer nível %d" % [item_name, required_level]
-	else:
-		target_label.text = "ALVO: %s — toque em ABSORVER" % item_name
-
-func _required_level_for_tier(tier: int) -> int:
-	return [0, 1, 3, 5, 8, 12, 18, 25][clampi(tier, 0, 7)]
-
-func _try_absorb_nearest() -> void:
-	if not is_instance_valid(nearest_absorbable) or nearest_distance > 8.0:
-		if is_instance_valid(target_label):
-			target_label.text = "CHEGUE MAIS PERTO DE UM OBJETO"
-		return
-	var tier := int(nearest_absorbable.get_meta("tier", 1))
-	var required := _required_level_for_tier(tier)
-	if player_level < required:
-		if is_instance_valid(target_label):
-			target_label.text = "NÍVEL INSUFICIENTE — precisa do nível %d" % required
-		return
-	var gained := int(nearest_absorbable.get_meta("xp", 8))
-	var name := str(nearest_absorbable.get_meta("display_name", "OBJETO"))
-	absorb_nodes.erase(nearest_absorbable)
-	nearest_absorbable.queue_free()
-	player_xp += gained
-	if is_instance_valid(player_ref):
-		player_ref.call("play_absorb_feedback")
-	while player_xp >= xp_to_next:
-		player_xp -= xp_to_next
-		player_level += 1
-		xp_to_next = int(40 + pow(float(player_level), 1.15) * 5.0)
-		if is_instance_valid(player_ref) and player_ref.has_method("set_growth_level"):
+		var target_scale := 1.0 + minf(float(player_level - 1) * 0.045, 1.15)
+		var current := player_ref.get("growth_level")
+		if int(current) != player_level:
 			player_ref.call("set_growth_level", player_level)
-	if is_instance_valid(target_label):
-		target_label.text = "%s ABSORVIDO  +%d XP" % [name, gained]
-	_update_absorption_hud()
+		# Escala visual cresce com XP, sem alterar o raio de colisão de forma abrupta.
+		if player_ref.has_method("set_growth_level"):
+			player_ref.call("set_growth_level", player_level)
 
-
-func _create_car() -> void:
-	var car := Node3D.new()
-	car.name = "CARRO_ABSORVIVEL"
-	car.set_meta("tier", 5)
-	car.set_meta("xp", 90)
-	car.set_meta("display_name", "CARRO")
-	car.set_meta("bob", 0.0)
-	car.position = Vector3(6, 0, -7)
-	add_child(car)
-	var chassis := MeshInstance3D.new()
-	var chassis_mesh := BoxMesh.new()
-	chassis_mesh.size = Vector3(2.2, 0.65, 4.0)
-	chassis.mesh = chassis_mesh
-	chassis.position.y = 0.75
-	var paint := StandardMaterial3D.new()
-	paint.albedo_color = Color(0.82, 0.12, 0.08)
-	chassis.material_override = paint
-	car.add_child(chassis)
-	var cabin := MeshInstance3D.new()
-	var cabin_mesh := BoxMesh.new()
-	cabin_mesh.size = Vector3(1.75, 0.8, 2.0)
-	cabin.mesh = cabin_mesh
-	cabin.position = Vector3(0, 1.42, -0.25)
-	var glass := StandardMaterial3D.new()
-	glass.albedo_color = Color(0.15, 0.25, 0.32)
-	cabin.material_override = glass
-	car.add_child(cabin)
-	for x in [-1.05, 1.05]:
-		for z in [-1.25, 1.25]:
-			var wheel := MeshInstance3D.new()
-			var wheel_mesh := CylinderMesh.new()
-			wheel_mesh.top_radius = 0.42
-			wheel_mesh.bottom_radius = 0.42
-			wheel_mesh.height = 0.28
-			wheel.mesh = wheel_mesh
-			wheel.rotation_degrees.z = 90
-			wheel.position = Vector3(x, 0.42, z)
-			var rubber := StandardMaterial3D.new()
-			rubber.albedo_color = Color(0.035, 0.035, 0.04)
-			wheel.material_override = rubber
-			car.add_child(wheel)
-	absorb_nodes.append(car)
-
-func _create_player() -> void:
-	var player := CharacterBody3D.new()
-	player.name = "Player"
-	player.set_script(PLAYER_SCRIPT)
-	player_ref = player
-	player.position = Vector3(0, 0.2, 5)
-	add_child(player)
-
-func _create_mobile_controls() -> void:
-	for action in ["move_left", "move_right", "move_forward", "move_back"]:
+func _setup_input_map() -> void:
+	for action in ["move_left", "move_right", "move_forward", "move_back", "jump", "sprint", "morph"]:
 		if not InputMap.has_action(action):
 			InputMap.add_action(action)
 	_add_key("move_forward", KEY_W)
 	_add_key("move_back", KEY_S)
 	_add_key("move_left", KEY_A)
 	_add_key("move_right", KEY_D)
-	for action in ["morph", "sprint", "jump"]:
-		if not InputMap.has_action(action):
-			InputMap.add_action(action)
-	_add_key("morph", KEY_M)
-	_add_key("sprint", KEY_SHIFT)
 	_add_key("jump", KEY_SPACE)
+	_add_key("sprint", KEY_SHIFT)
+	_add_key("morph", KEY_M)
 
+func _setup_environment() -> void:
+	var world_env := WorldEnvironment.new()
+	var env := Environment.new()
+	env.background_mode = Environment.BG_SKY
+	var sky := Sky.new()
+	var sky_mat := ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color = Color("#10233b")
+	sky_mat.sky_horizon_color = Color("#47718a")
+	sky_mat.ground_bottom_color = Color("#101a20")
+	sky_mat.ground_horizon_color = Color("#253b42")
+	sky.sky_material = sky_mat
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("#9bb7c8")
+	env.ambient_light_energy = 0.72
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.fog_enabled = true
+	env.fog_light_color = Color("#294453")
+	env.fog_density = 0.006
+	env.glow_enabled = true
+	env.glow_intensity = 0.28
+	world_env.environment = env
+	add_child(world_env)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-48.0, -28.0, 0.0)
+	sun.light_energy = 1.35
+	sun.shadow_enabled = true
+	add_child(sun)
+
+func _mat(color: Color, roughness := 0.82, emission := 0.0) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color
+	m.roughness = roughness
+	if emission > 0.0:
+		m.emission_enabled = true
+		m.emission = color
+		m.emission_energy_multiplier = emission
+	return m
+
+func _create_arena() -> void:
+	var floor := MeshInstance3D.new()
+	var floor_mesh := CylinderMesh.new()
+	floor_mesh.top_radius = ARENA_RADIUS
+	floor_mesh.bottom_radius = ARENA_RADIUS
+	floor_mesh.height = 1.2
+	floor.mesh = floor_mesh
+	floor.position.y = -0.65
+	arena_material = _mat(Color("#182b35"))
+	floor.material_override = arena_material
+	add_child(floor)
+	var ring := MeshInstance3D.new()
+	var ring_mesh := TorusMesh.new()
+	ring_mesh.inner_radius = ARENA_RADIUS - 0.5
+	ring_mesh.outer_radius = ARENA_RADIUS + 0.35
+	ring.mesh = ring_mesh
+	ring.position.y = 0.08
+	ring.material_override = _mat(Color("#25c5d8"), 0.35, 1.2)
+	add_child(ring)
+	var inner_ring := MeshInstance3D.new()
+	var inner_mesh := TorusMesh.new()
+	inner_mesh.inner_radius = 24.7
+	inner_mesh.outer_radius = 25.0
+	inner_ring.mesh = inner_mesh
+	inner_ring.position.y = 0.025
+	inner_ring.material_override = _mat(Color("#376d7d"), 0.6, 0.18)
+	add_child(inner_ring)
+	# Marcos de arena ajudam a ler escala e direção sem poluir o centro.
+	for i in range(24):
+		var angle := TAU * float(i) / 24.0
+		var pillar := MeshInstance3D.new()
+		var mesh := CylinderMesh.new()
+		mesh.top_radius = 0.45
+		mesh.bottom_radius = 0.72
+		mesh.height = rng.randf_range(2.0, 5.0)
+		pillar.mesh = mesh
+		pillar.position = Vector3(cos(angle) * 56.0, mesh.height * 0.5, sin(angle) * 56.0)
+		pillar.material_override = _mat(Color("#29434d"))
+		add_child(pillar)
+	for i in range(18):
+		var angle := TAU * float(i) / 18.0
+		var marker := MeshInstance3D.new()
+		var mesh := BoxMesh.new()
+		mesh.size = Vector3(0.18, 0.05, 2.2)
+		marker.mesh = mesh
+		marker.position = Vector3(cos(angle) * 48.0, 0.015, sin(angle) * 48.0)
+		marker.rotation.y = -angle
+		marker.material_override = _mat(Color("#39717c"))
+		add_child(marker)
+
+func _create_player() -> void:
+	player_ref = CharacterBody3D.new()
+	player_ref.name = "Player"
+	player_ref.set_script(PLAYER_SCRIPT)
+	player_ref.position = Vector3(0.0, 0.2, 0.0)
+	add_child(player_ref)
+
+func _create_pellets() -> void:
+	for i in range(PELLET_COUNT):
+		_spawn_pellet()
+
+func _spawn_pellet() -> void:
+	var pellet := Node3D.new()
+	pellet.name = "BioOrb"
+	var tier := rng.randi_range(1, 4)
+	var radius := 0.22 + float(tier) * 0.075
+	var colors := [Color("#62e6d0"), Color("#70c7ff"), Color("#d18aff"), Color("#ffbd68")]
+	var orb := MeshInstance3D.new()
+	var mesh := SphereMesh.new()
+	mesh.radius = radius
+	mesh.height = radius * 2.0
+	orb.mesh = mesh
+	orb.material_override = _mat(colors[tier - 1], 0.28, 1.0)
+	pellet.add_child(orb)
+	var halo := MeshInstance3D.new()
+	var halo_mesh := TorusMesh.new()
+	halo_mesh.inner_radius = radius * 1.18
+	halo_mesh.outer_radius = radius * 1.28
+	halo.mesh = halo_mesh
+	halo.material_override = _mat(colors[tier - 1], 0.35, 0.65)
+	pellet.add_child(halo)
+	var angle := rng.randf_range(0.0, TAU)
+	var distance := sqrt(rng.randf()) * (ARENA_RADIUS - 7.0)
+	pellet.position = Vector3(cos(angle) * distance, 0.85, sin(angle) * distance)
+	pellet.set_meta("xp", 4 + tier * 3)
+	pellet.set_meta("tier", tier)
+	add_child(pellet)
+	pellets.append(pellet)
+
+func _collect_pellet(pellet: Node3D) -> void:
+	var gained := int(pellet.get_meta("xp", 5))
+	pellets.erase(pellet)
+	pellet.queue_free()
+	score += gained
+	xp += gained
+	while xp >= xp_next:
+		xp -= xp_next
+		player_level += 1
+		xp_next = 35 + player_level * 13
+		if is_instance_valid(player_ref):
+			player_ref.call("set_growth_level", player_level)
+			player_ref.call("play_absorb_feedback")
+		_spawn_level_burst()
+	_spawn_pellet()
+	_update_hud()
+
+func _spawn_level_burst() -> void:
+	if not is_instance_valid(player_ref):
+		return
+	var ring := MeshInstance3D.new()
+	var mesh := TorusMesh.new()
+	mesh.inner_radius = 0.8
+	mesh.outer_radius = 0.95
+	ring.mesh = mesh
+	ring.global_position = player_ref.global_position + Vector3.UP * 0.4
+	ring.material_override = _mat(Color("#53f4dc"), 0.25, 1.8)
+	add_child(ring)
+	var tween := create_tween()
+	tween.tween_property(ring, "scale", Vector3.ONE * 3.5, 0.45)
+	tween.parallel().tween_property(ring, "transparency", 1.0, 0.45)
+	tween.tween_callback(ring.queue_free)
+
+func _create_bots() -> void:
+	var names := ["MANTA", "NEX", "VOID", "KRAKEN", "PIX", "RIFT", "ECHO", "MORPH", "ZETA"]
+	var colors := [Color("#ff6b79"), Color("#ffad55"), Color("#a78bfa"), Color("#70a8ff"), Color("#f16fc4")]
+	for i in range(BOT_COUNT):
+		var bot := Node3D.new()
+		bot.name = "Rival_" + names[i]
+		var body := MeshInstance3D.new()
+		var body_mesh := SphereMesh.new()
+		body_mesh.radius = 0.62
+		body_mesh.height = 1.5
+		body.mesh = body_mesh
+		body.scale = Vector3(0.85, 1.1, 0.85)
+		body.material_override = _mat(colors[i % colors.size()], 0.32, 0.28)
+		bot.add_child(body)
+		var eye := MeshInstance3D.new()
+		var eye_mesh := SphereMesh.new()
+		eye_mesh.radius = 0.12
+		eye_mesh.height = 0.12
+		eye.mesh = eye_mesh
+		eye.position = Vector3(0.0, 0.28, -0.52)
+		eye.material_override = _mat(Color("#f5ffff"), 0.2, 0.8)
+		bot.add_child(eye)
+		var angle := TAU * float(i) / float(BOT_COUNT)
+		bot.position = Vector3(cos(angle) * 25.0, 0.0, sin(angle) * 25.0)
+		bot.set_meta("phase", angle)
+		bot.set_meta("speed", rng.randf_range(1.4, 2.8))
+		bot.set_meta("display_name", names[i])
+		bot.set_meta("level", rng.randi_range(1, 8))
+		add_child(bot)
+		bots.append(bot)
+
+func _player_radius() -> float:
+	return 0.65 + float(player_level - 1) * 0.035
+
+func _update_hud() -> void:
+	if is_instance_valid(hud_score):
+		hud_score.text = "MASSA  %d" % score
+	if is_instance_valid(hud_level):
+		hud_level.text = "NÍVEL %d   •   %d / %d XP" % [player_level, xp, xp_next]
+	if is_instance_valid(hud_target):
+		if is_instance_valid(nearest_pellet):
+			hud_target.text = "ORBE PRÓXIMO  •  %dm" % int(nearest_distance)
+		else:
+			hud_target.text = "EXPLORE A ARENA E ABSORVA BIO-ORbes"
+	if is_instance_valid(hud_rank):
+		var rank := 1
+		for bot in bots:
+			if is_instance_valid(bot) and int(bot.get_meta("level", 1)) > player_level:
+				rank += 1
+		hud_rank.text = "RANK  #%d / %d" % [rank, BOT_COUNT + 1]
+
+func _create_mobile_controls() -> void:
 	var layer := CanvasLayer.new()
+	layer.layer = 5
 	add_child(layer)
-
-	# Renderização limpa low-poly: sem pixelização ou dithering de pós-processamento.
-
-	# Analógico FIXO no canto inferior esquerdo. O controle é processado aqui,
-	# sem depender do addon, para evitar conflito de áreas e falhas de multitouch.
-	joystick_base = Panel.new()
-	joystick_base.name = "JoystickBase"
-	joystick_base.size = Vector2(154, 154)
-	joystick_base.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var base_style := StyleBoxFlat.new()
-	base_style.bg_color = Color(0.025, 0.045, 0.065, 0.72)
-	base_style.corner_radius_top_left = 77
-	base_style.corner_radius_top_right = 77
-	base_style.corner_radius_bottom_left = 77
-	base_style.corner_radius_bottom_right = 77
-	base_style.border_width_left = 3
-	base_style.border_width_top = 3
-	base_style.border_width_right = 3
-	base_style.border_width_bottom = 3
-	base_style.border_color = Color(0.18, 0.78, 0.95, 0.92)
-	base_style.shadow_color = Color(0.0, 0.55, 0.85, 0.28)
-	base_style.shadow_size = 10
-	joystick_base.add_theme_stylebox_override("panel", base_style)
-	layer.add_child(joystick_base)
-
-	joystick_knob = Panel.new()
-	joystick_knob.name = "JoystickKnob"
-	joystick_knob.size = Vector2(62, 62)
-	joystick_knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var knob_style := StyleBoxFlat.new()
-	knob_style.bg_color = Color(0.72, 0.94, 1.0, 0.96)
-	knob_style.corner_radius_top_left = 31
-	knob_style.corner_radius_top_right = 31
-	knob_style.corner_radius_bottom_left = 31
-	knob_style.corner_radius_bottom_right = 31
-	knob_style.border_width_left = 2
-	knob_style.border_width_top = 2
-	knob_style.border_width_right = 2
-	knob_style.border_width_bottom = 2
-	knob_style.border_color = Color(0.12, 0.68, 0.9, 1.0)
-	knob_style.shadow_color = Color(0.0, 0.45, 0.8, 0.35)
-	knob_style.shadow_size = 8
-	joystick_knob.add_theme_stylebox_override("panel", knob_style)
-	joystick_base.add_child(joystick_knob)
-	joystick_radius = 47.0
-
-	# Analógico direito independente para controlar a câmera.
-	camera_joystick_base = Panel.new()
-	camera_joystick_base.name = "CameraJoystickBase"
-	camera_joystick_base.size = Vector2(154, 154)
-	camera_joystick_base.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var camera_base_style := StyleBoxFlat.new()
-	camera_base_style.bg_color = Color(0.025, 0.045, 0.065, 0.68)
-	camera_base_style.set_corner_radius_all(77)
-	camera_base_style.set_border_width_all(3)
-	camera_base_style.border_color = Color(0.30, 0.82, 0.48, 0.90)
-	camera_joystick_base.add_theme_stylebox_override("panel", camera_base_style)
-	layer.add_child(camera_joystick_base)
-	camera_joystick_knob = Panel.new()
-	camera_joystick_knob.name = "CameraJoystickKnob"
-	camera_joystick_knob.size = Vector2(62, 62)
-	camera_joystick_knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var camera_knob_style := StyleBoxFlat.new()
-	camera_knob_style.bg_color = Color(0.78, 0.96, 0.82, 0.96)
-	camera_knob_style.set_corner_radius_all(31)
-	camera_knob_style.set_border_width_all(2)
-	camera_knob_style.border_color = Color(0.20, 0.72, 0.38, 1.0)
-	camera_joystick_knob.add_theme_stylebox_override("panel", camera_knob_style)
-	camera_joystick_base.add_child(camera_joystick_knob)
-	
-	# Arrastar o lado direito da tela controla a câmera.
-	var camera_hint := Label.new()
-	camera_hint.text = "ANALÓGICO DIREITO: CÂMERA"
-	camera_hint.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	camera_hint.position = Vector2(-250, -34)
-	camera_hint.add_theme_font_size_override("font_size", 11)
-	camera_hint.modulate = Color(1, 1, 1, 0.48)
-	camera_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layer.add_child(camera_hint)
-
-	# Botão de salto compacto fora da área dos dois analógicos.
-	var jump_button := Button.new()
-	jump_button.text = "PULAR"
-	jump_button.custom_minimum_size = Vector2(86, 48)
-	jump_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	jump_button.position = Vector2(-104, 68)
-	_style_touch_button(jump_button, Color(0.35, 0.78, 0.42))
-	jump_button.button_down.connect(_press_action.bind("jump"))
-	jump_button.button_up.connect(_release_action.bind("jump"))
-	layer.add_child(jump_button)
-
-	# Habilidades de metamorfose: ficam no alto à esquerda, sem cobrir os analógicos.
-	_create_ability_button(layer, "FORMA", Vector2(18, 82), Color(0.35, 0.78, 0.95), _on_form_pressed)
-	_create_ability_button(layer, "SKIN", Vector2(206, 82), Color(0.96, 0.72, 0.28), _on_skin_pressed)
-	_create_ability_button(layer, "OBJETO", Vector2(112, 82), Color(0.62, 0.48, 0.95), _on_morph_pressed)
-	dissolve_button = _create_ability_button(layer, "DESMONTAR", Vector2(18, 132), Color(0.95, 0.58, 0.25), _on_dissolve_pressed)
-	_create_ability_button(layer, "ABSORVER", Vector2(112, 132), Color(0.18, 0.86, 0.72), _try_absorb_nearest)
-
+	joystick_base = _make_joystick(layer, "MoveJoystick", Color("#37d9cf"))
+	camera_base = _make_joystick(layer, "LookJoystick", Color("#8c9dff"))
+	joystick_knob = _make_knob(joystick_base, Color("#d5fffa"))
+	camera_knob = _make_knob(camera_base, Color("#e1e5ff"))
 	var title := Label.new()
-	title.text = "GORILLA MOVEMENT"
-	title.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	title.position = Vector2(18, 18)
-	title.add_theme_font_size_override("font_size", 18)
+	title.text = "BIO//ARENA"
+	title.position = Vector2(18, 14)
+	title.add_theme_font_size_override("font_size", 19)
+	title.add_theme_color_override("font_color", Color("#d8ffff"))
 	layer.add_child(title)
-	if is_instance_valid(player_ref):
-		player_ref.set("form_label", title)
-		player_ref.call("_set_form_label")
+	hud_rank = _make_label(layer, "RANK  #1 / 10", Vector2(-170, 14), Vector2(150, 28), HORIZONTAL_ALIGNMENT_RIGHT, 15, Color("#ffe09a"))
+	hud_score = _make_label(layer, "MASSA  0", Vector2(18, 43), Vector2(170, 26), HORIZONTAL_ALIGNMENT_LEFT, 14, Color("#65f0db"))
+	hud_level = _make_label(layer, "NÍVEL 1   •   0 / 48 XP", Vector2(18, 68), Vector2(230, 24), HORIZONTAL_ALIGNMENT_LEFT, 12, Color("#d6e7f1"))
+	hud_target = _make_label(layer, "COLETE BIO-ORbes", Vector2(18, 96), Vector2(270, 24), HORIZONTAL_ALIGNMENT_LEFT, 11, Color("#b8d0dc"))
+	_make_touch_button(layer, "PULAR", Vector2(-105, -205), Vector2(88, 46), Color("#57b9ff"), func(): Input.action_press("jump"))
+	_make_touch_button(layer, "CORRER", Vector2(-205, -145), Vector2(88, 42), Color("#e6a64d"), func(): Input.action_press("sprint"))
+	_make_touch_button(layer, "FORMA", Vector2(-105, -145), Vector2(88, 42), Color("#9e83ff"), _on_form_pressed)
+	_make_touch_button(layer, "SKIN", Vector2(-205, -95), Vector2(88, 42), Color("#49d8b9"), _on_skin_pressed)
+	_make_touch_button(layer, "ABSORVER", Vector2(-105, -95), Vector2(88, 42), Color("#55dca0"), _on_absorb_pressed)
+	dissolve_button = _make_touch_button(layer, "METAMORFOSE", Vector2(-205, -45), Vector2(188, 38), Color("#d77fff"), _on_morph_pressed)
+	_update_touch_positions()
 
-	progression_label = Label.new()
-	progression_label.text = "NÍVEL 1  |  XP 0 / 40"
-	progression_label.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	progression_label.position = Vector2(-230, 18)
-	progression_label.custom_minimum_size = Vector2(212, 28)
-	progression_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	progression_label.add_theme_font_size_override("font_size", 16)
-	progression_label.add_theme_color_override("font_color", Color(0.45, 0.92, 1.0))
-	layer.add_child(progression_label)
+func _make_label(layer: CanvasLayer, value: String, pos: Vector2, min_size: Vector2, align: HorizontalAlignment, font_size: int, color: Color) -> Label:
+	var label := Label.new()
+	label.text = value
+	label.position = pos
+	label.custom_minimum_size = min_size
+	label.horizontal_alignment = align
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", color)
+	layer.add_child(label)
+	return label
 
-	target_label = Label.new()
-	target_label.text = "EXPLORE — encontre algo para absorver"
-	target_label.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	target_label.position = Vector2(18, 48)
-	target_label.custom_minimum_size = Vector2(340, 28)
-	target_label.add_theme_font_size_override("font_size", 13)
-	target_label.add_theme_color_override("font_color", Color(0.88, 0.93, 0.98))
-	layer.add_child(target_label)
+func _make_joystick(layer: CanvasLayer, node_name: String, accent: Color) -> Panel:
+	var base := Panel.new()
+	base.name = node_name
+	base.size = Vector2(142, 142)
+	base.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.025, 0.055, 0.075, 0.58)
+	style.set_corner_radius_all(71)
+	style.set_border_width_all(2)
+	style.border_color = Color(accent.r, accent.g, accent.b, 0.85)
+	base.add_theme_stylebox_override("panel", style)
+	layer.add_child(base)
+	return base
 
+func _make_knob(base: Panel, color: Color) -> Panel:
+	var knob := Panel.new()
+	knob.size = Vector2(58, 58)
+	knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(color.r, color.g, color.b, 0.9)
+	style.set_corner_radius_all(29)
+	style.set_border_width_all(2)
+	style.border_color = Color.WHITE
+	knob.add_theme_stylebox_override("panel", style)
+	base.add_child(knob)
+	knob.position = (base.size - knob.size) * 0.5
+	return knob
 
-func _create_ability_button(layer: CanvasLayer, caption: String, button_position: Vector2, accent: Color, callback: Callable) -> Button:
+func _make_touch_button(layer: CanvasLayer, caption: String, offset: Vector2, size: Vector2, accent: Color, callback: Callable) -> Button:
 	var button := Button.new()
 	button.text = caption
-	button.position = button_position
-	button.custom_minimum_size = Vector2(88, 42)
+	button.custom_minimum_size = size
+	button.size = size
+	button.position = offset
+	button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	button.position = offset
 	button.focus_mode = Control.FOCUS_NONE
-	button.mouse_filter = Control.MOUSE_FILTER_STOP
-	_style_touch_button(button, accent)
 	button.add_theme_font_size_override("font_size", 10)
+	button.add_theme_color_override("font_color", Color("#f1fbff"))
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = Color(0.025, 0.055, 0.075, 0.9)
+	normal.set_border_width_all(2)
+	normal.border_color = accent
+	normal.set_corner_radius_all(12)
+	button.add_theme_stylebox_override("normal", normal)
+	var pressed := normal.duplicate() as StyleBoxFlat
+	pressed.bg_color = accent.darkened(0.55)
+	button.add_theme_stylebox_override("pressed", pressed)
 	button.pressed.connect(callback)
 	layer.add_child(button)
 	return button
 
-func _style_touch_button(button: Button, accent: Color) -> void:
-	button.add_theme_color_override("font_color", Color(0.91, 0.97, 1.0))
-	button.add_theme_color_override("font_hover_color", Color.WHITE)
-	button.add_theme_color_override("font_pressed_color", Color.WHITE)
-	button.add_theme_color_override("font_focus_color", Color.WHITE)
-	button.add_theme_font_size_override("font_size", 12)
-	var normal := StyleBoxFlat.new()
-	normal.bg_color = Color(0.025, 0.055, 0.085, 0.90)
-	normal.border_color = accent
-	normal.set_border_width_all(2)
-	normal.set_corner_radius_all(14)
-	normal.shadow_color = Color(accent.r, accent.g, accent.b, 0.24)
-	normal.shadow_size = 7
-	var hover := normal.duplicate() as StyleBoxFlat
-	hover.bg_color = Color(0.055, 0.13, 0.18, 0.96)
-	hover.shadow_size = 11
-	var pressed := normal.duplicate() as StyleBoxFlat
-	pressed.bg_color = accent.darkened(0.55)
-	pressed.shadow_size = 2
-	button.add_theme_stylebox_override("normal", normal)
-	button.add_theme_stylebox_override("hover", hover)
-	button.add_theme_stylebox_override("pressed", pressed)
-	button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-
-func _update_joystick_default_position() -> void:
-	if not is_instance_valid(joystick_base):
-		return
-	var screen_size: Vector2 = get_viewport().get_visible_rect().size
-	joystick_base.position = Vector2(22.0, maxf(18.0, screen_size.y - joystick_base.size.y - 26.0))
-	if is_instance_valid(camera_joystick_base):
-		camera_joystick_base.position = Vector2(maxf(18.0, screen_size.x - camera_joystick_base.size.x - 22.0), maxf(18.0, screen_size.y - camera_joystick_base.size.y - 26.0))
-		if is_instance_valid(camera_joystick_knob):
-			camera_joystick_knob.position = (camera_joystick_base.size - camera_joystick_knob.size) * 0.5
+func _update_touch_positions() -> void:
+	var viewport_size := get_viewport().get_visible_rect().size
+	joystick_base.position = Vector2(22.0, viewport_size.y - 164.0)
+	camera_base.position = Vector2(viewport_size.x - 164.0, viewport_size.y - 164.0)
+	joystick_knob.position = (joystick_base.size - joystick_knob.size) * 0.5
+	camera_knob.position = (camera_base.size - camera_knob.size) * 0.5
 	joystick_default_position = joystick_base.position
-	if is_instance_valid(joystick_knob):
-		joystick_knob.position = (joystick_base.size - joystick_knob.size) * 0.5
+	camera_default_position = camera_base.position
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_SIZE_CHANGED and is_instance_valid(joystick_base):
+		_update_touch_positions()
 
 func _unhandled_input(event: InputEvent) -> void:
-	var screen_size: Vector2 = get_viewport().get_visible_rect().size
+	var viewport_size := get_viewport().get_visible_rect().size
 	if event is InputEventScreenTouch:
 		if event.pressed:
-			# Esquerda inferior = movimento; direita superior = câmera.
-			if event.position.x < screen_size.x * 0.52 and event.position.y > screen_size.y * 0.38 and joystick_finger == -1:
+			if event.position.x < viewport_size.x * 0.48 and event.position.y > viewport_size.y * 0.42 and joystick_finger == -1:
 				joystick_finger = event.index
-				_update_joystick(event.position)
-			elif event.position.x > screen_size.x * 0.52 and camera_finger == -1:
+				_update_move_stick(event.position)
+			elif event.position.x > viewport_size.x * 0.52 and event.position.y > viewport_size.y * 0.38 and camera_finger == -1:
 				camera_finger = event.index
 				camera_last_position = event.position
-				_update_camera_joystick(event.position)
+				_update_look_stick(event.position)
 		else:
 			if event.index == joystick_finger:
 				joystick_finger = -1
-				_reset_joystick()
-			elif event.index == camera_finger:
+				_reset_move_stick()
+			if event.index == camera_finger:
 				camera_finger = -1
-				_reset_camera_joystick()
+				_reset_look_stick()
 	elif event is InputEventScreenDrag:
 		if event.index == joystick_finger:
-			_update_joystick(event.position)
+			_update_move_stick(event.position)
 		elif event.index == camera_finger:
 			_rotate_camera(event.position - camera_last_position)
 			camera_last_position = event.position
-			_update_camera_joystick(event.position)
+			_update_look_stick(event.position)
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
-		if event.pressed:
-			camera_finger = -2
-			camera_last_position = event.position
-		else:
-			camera_finger = -1
+		camera_finger = -2 if event.pressed else -1
+		camera_last_position = event.position
 	elif event is InputEventMouseMotion and camera_finger == -2:
 		_rotate_camera(event.position - camera_last_position)
 		camera_last_position = event.position
 
-func _update_joystick(screen_position: Vector2) -> void:
-	if not is_instance_valid(joystick_base) or not is_instance_valid(joystick_knob):
-		return
-	var center: Vector2 = joystick_base.global_position + joystick_base.size * 0.5
-	var offset: Vector2 = screen_position - center
-	if offset.length() > joystick_radius:
-		offset = offset.normalized() * joystick_radius
+func _update_move_stick(position: Vector2) -> void:
+	var center := joystick_base.global_position + joystick_base.size * 0.5
+	var offset := position - center
+	if offset.length() > JOYSTICK_RADIUS:
+		offset = offset.normalized() * JOYSTICK_RADIUS
 	joystick_knob.position = (joystick_base.size - joystick_knob.size) * 0.5 + offset
-	var strength: Vector2 = offset / joystick_radius
-	var magnitude: float = strength.length()
-	if magnitude < 0.10:
+	var strength := offset / JOYSTICK_RADIUS
+	if strength.length() < 0.12:
 		strength = Vector2.ZERO
-	else:
-		var curved: float = pow(inverse_lerp(0.10, 1.0, minf(magnitude, 1.0)), 1.05)
-		strength = strength.normalized() * curved
 	_set_move_action("move_right", maxf(strength.x, 0.0))
 	_set_move_action("move_left", maxf(-strength.x, 0.0))
 	_set_move_action("move_back", maxf(strength.y, 0.0))
 	_set_move_action("move_forward", maxf(-strength.y, 0.0))
 
-func _set_move_action(action: String, strength: float) -> void:
-	if strength > 0.04:
-		Input.action_press(action, strength)
+func _set_move_action(action: String, amount: float) -> void:
+	if amount > 0.04:
+		Input.action_press(action, amount)
 	else:
 		Input.action_release(action)
 
-func _reset_joystick() -> void:
-	if is_instance_valid(joystick_knob) and is_instance_valid(joystick_base):
-		joystick_knob.position = (joystick_base.size - joystick_knob.size) * 0.5
-	if is_instance_valid(joystick_base):
-		joystick_base.position = joystick_default_position
+func _reset_move_stick() -> void:
+	joystick_knob.position = (joystick_base.size - joystick_knob.size) * 0.5
 	for action in ["move_left", "move_right", "move_forward", "move_back"]:
 		Input.action_release(action)
 
-func _update_camera_joystick(screen_position: Vector2) -> void:
-	if not is_instance_valid(camera_joystick_base) or not is_instance_valid(camera_joystick_knob):
-		return
-	var center: Vector2 = camera_joystick_base.global_position + camera_joystick_base.size * 0.5
-	var offset := screen_position - center
-	if offset.length() > joystick_radius:
-		offset = offset.normalized() * joystick_radius
-	camera_joystick_knob.position = (camera_joystick_base.size - camera_joystick_knob.size) * 0.5 + offset
+func _update_look_stick(position: Vector2) -> void:
+	var center := camera_base.global_position + camera_base.size * 0.5
+	var offset := position - center
+	if offset.length() > JOYSTICK_RADIUS:
+		offset = offset.normalized() * JOYSTICK_RADIUS
+	camera_knob.position = (camera_base.size - camera_knob.size) * 0.5 + offset
 
-func _reset_camera_joystick() -> void:
-	if is_instance_valid(camera_joystick_knob) and is_instance_valid(camera_joystick_base):
-		camera_joystick_knob.position = (camera_joystick_base.size - camera_joystick_knob.size) * 0.5
+func _reset_look_stick() -> void:
+	camera_knob.position = (camera_base.size - camera_knob.size) * 0.5
 
 func _rotate_camera(delta_position: Vector2) -> void:
-	if not is_instance_valid(player_ref):
-		return
-	player_ref.call("rotate_camera", delta_position)
-
-func _on_dissolve_pressed() -> void:
 	if is_instance_valid(player_ref):
-		player_ref.call("toggle_dissolve")
-		if is_instance_valid(dissolve_button):
-			dissolve_button.text = "RECONSTRUIR" if bool(player_ref.get("dissolved")) else "DESMONTAR"
+		player_ref.call("rotate_camera", delta_position)
+
+func _add_key(action: String, key: Key) -> void:
+	var input_event := InputEventKey.new()
+	input_event.physical_keycode = key
+	InputMap.action_add_event(action, input_event)
+
+func _on_absorb_pressed() -> void:
+	if is_instance_valid(nearest_pellet) and nearest_distance < 4.0:
+		_collect_pellet(nearest_pellet)
+	elif is_instance_valid(hud_target):
+		hud_target.text = "APROXIME-SE DO ORBE PARA ABSORVER"
 
 func _on_form_pressed() -> void:
 	if is_instance_valid(player_ref):
@@ -947,32 +514,5 @@ func _on_skin_pressed() -> void:
 		player_ref.call("cycle_skin")
 
 func _on_morph_pressed() -> void:
-	var player := get_node_or_null("Player")
-	if player:
-		player.call("transform_into_looked_at_object")
-
-
-func _add_key(action: String, key: Key) -> void:
-	var event := InputEventKey.new()
-	event.physical_keycode = key
-	InputMap.action_add_event(action, event)
-
-func _add_spacer(grid: GridContainer) -> void:
-	var spacer := Control.new()
-	spacer.custom_minimum_size = Vector2(58, 52)
-	grid.add_child(spacer)
-
-func _add_control_button(grid: GridContainer, caption: String, action: String) -> void:
-	var button := Button.new()
-	button.text = caption
-	button.custom_minimum_size = Vector2(58, 52)
-	button.add_theme_font_size_override("font_size", 22)
-	button.button_down.connect(_press_action.bind(action))
-	button.button_up.connect(_release_action.bind(action))
-	grid.add_child(button)
-
-func _press_action(action: String) -> void:
-	Input.action_press(action)
-
-func _release_action(action: String) -> void:
-	Input.action_release(action)
+	if is_instance_valid(player_ref):
+		player_ref.call("transform_into_looked_at_object")

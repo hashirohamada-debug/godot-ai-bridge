@@ -123,7 +123,6 @@ func transform_into_looked_at_object() -> bool:
 		return false
 	var target := _find_looked_at_mesh()
 	if target == null:
-		cycle_form()
 		return false
 	var object_root: Node3D = target
 	if target.get_parent() is Node3D and target.get_parent() != get_tree().current_scene:
@@ -367,11 +366,18 @@ func _copy_positions(source: Array[Vector3]) -> Array[Vector3]:
 func _apply_collision_for_current_form() -> void:
 	if collision_node == null:
 		return
-	if custom_object_active:
+	if custom_object_active and not custom_object_positions.is_empty():
+		var bounds := AABB(custom_object_positions[0], Vector3.ZERO)
+		for point in custom_object_positions:
+			bounds = bounds.expand(point)
 		var custom_box := BoxShape3D.new()
-		custom_box.size = Vector3(1.05, 1.35, 1.05)
+		custom_box.size = Vector3(
+			clampf(bounds.size.x, 0.42, 2.8),
+			clampf(bounds.size.y, 0.42, 2.8),
+			clampf(bounds.size.z, 0.42, 2.8)
+		)
 		collision_node.shape = custom_box
-		collision_node.position = Vector3(0, 0.72, 0)
+		collision_node.position = bounds.position + bounds.size * 0.5
 		return
 	match current_form:
 		0:

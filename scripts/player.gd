@@ -58,7 +58,7 @@ func _physics_process(delta: float) -> void:
 	var camera_right := camera_basis.x
 	camera_right.y = 0.0
 	camera_right = camera_right.normalized()
-	var move_direction := (camera_right * input_vector.x + camera_forward * input_vector.y).normalized()
+	var move_direction := (camera_right * input_vector.x - camera_forward * input_vector.y).normalized()
 	var has_input := input_vector.length() > 0.10 and move_direction.length() > 0.01
 	var acceleration := GROUND_ACCELERATION if is_on_floor() else AIR_ACCELERATION
 

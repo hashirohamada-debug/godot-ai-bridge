@@ -29,7 +29,7 @@ var form_names := ["HUMANOIDE", "CUBO", "ESFERA", "POÇA", "ÁRVORE", "VEÍCULO"
 var custom_object_name := ""
 var custom_object_active := false
 var custom_object_positions: Array[Vector3] = []
-var absorbed_object: MeshInstance3D
+var absorbed_object: Node3D
 var dissolved := false
 var dissolve_time := 0.0
 var dissolve_offsets: Array[Vector3] = []
@@ -125,15 +125,18 @@ func transform_into_looked_at_object() -> bool:
 	if target == null:
 		cycle_form()
 		return false
-	var shape := _sample_mesh_shape(target)
+	var object_root: Node3D = target
+	if target.get_parent() is Node3D and target.get_parent() != get_tree().current_scene:
+		object_root = target.get_parent() as Node3D
+	var shape := _sample_mesh_shape(object_root)
 	if shape.size() < 12:
 		return false
 	_release_absorbed_object()
-	absorbed_object = target
+	absorbed_object = object_root
 	absorbed_object.visible = false
 	custom_object_positions = shape
 	custom_object_active = true
-	custom_object_name = target.name.to_upper()
+	custom_object_name = object_root.name.to_upper()
 	_start_morph(_copy_positions(current_positions), _copy_positions(custom_object_positions))
 	_set_form_label()
 	return true
@@ -284,17 +287,21 @@ func _humanoid_point(i: int) -> Vector3:
 			y = 1.95 + float(int(n) % 5) * 0.075
 	return Vector3(cos(angle) * radius, y, sin(angle) * radius)
 
-func _sample_mesh_shape(target: MeshInstance3D) -> Array[Vector3]:
+func _sample_mesh_shape(object_root: Node3D) -> Array[Vector3]:
 	var vertices: Array[Vector3] = []
-	if target.mesh == null:
-		return vertices
-	for surface in range(target.mesh.get_surface_count()):
-		var arrays := target.mesh.surface_get_arrays(surface)
-		if arrays.is_empty() or arrays[Mesh.ARRAY_VERTEX] == null:
+	var meshes: Array[Node] = []
+	_collect_mesh_nodes(object_root, meshes)
+	for node in meshes:
+		var mesh_node := node as MeshInstance3D
+		if mesh_node.mesh == null:
 			continue
-		var surface_vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-		for v in surface_vertices:
-			vertices.append(global_transform.affine_inverse() * (target.global_transform * v))
+		for surface in range(mesh_node.mesh.get_surface_count()):
+			var arrays := mesh_node.mesh.surface_get_arrays(surface)
+			if arrays.is_empty() or arrays[Mesh.ARRAY_VERTEX] == null:
+				continue
+			var surface_vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			for v in surface_vertices:
+				vertices.append(global_transform.affine_inverse() * (mesh_node.global_transform * v))
 	if vertices.size() < 3:
 		return []
 	var center := Vector3.ZERO
@@ -326,7 +333,7 @@ func _find_looked_at_mesh() -> MeshInstance3D:
 		var mesh_node := node as MeshInstance3D
 		if mesh_node == self or mesh_node.mesh == null or not mesh_node.is_visible_in_tree():
 			continue
-		if mesh_node == absorbed_object or is_ancestor_of(mesh_node):
+		if mesh_node == absorbed_object or (is_instance_valid(absorbed_object) and absorbed_object.is_ancestor_of(mesh_node)) or is_ancestor_of(mesh_node):
 			continue
 		if camera.is_position_behind(mesh_node.global_position):
 			continue

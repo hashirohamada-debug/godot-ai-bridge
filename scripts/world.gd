@@ -10,8 +10,8 @@ var camera_last_position := Vector2.ZERO
 var joystick_base: Panel
 var joystick_knob: Panel
 var camera_sensitivity := 0.0042
-var joystick_default_position := Vector2(24, -174)
-var joystick_radius := 64.0
+var joystick_default_position := Vector2(24, 24)
+var joystick_radius := 66.0
 
 func _ready() -> void:
 	_setup_environment()
@@ -23,6 +23,7 @@ func _ready() -> void:
 	_create_player()
 	_create_mobile_controls()
 	_apply_retro_3d_style()
+	_update_joystick_default_position()
 
 func _setup_environment() -> void:
 	var environment := WorldEnvironment.new()
@@ -315,7 +316,7 @@ func _create_mobile_controls() -> void:
 	# Analógico virtual no canto inferior esquerdo.
 	joystick_base = Panel.new()
 	joystick_base.name = "MovementJoystick"
-	joystick_base.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	joystick_base.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	joystick_base.size = Vector2(164, 164)
 	joystick_base.position = joystick_default_position
 	joystick_base.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -392,19 +393,29 @@ func _create_mobile_controls() -> void:
 	if is_instance_valid(player_ref):
 		player_ref.set("form_label", title)
 
+func _update_joystick_default_position() -> void:
+	if not is_instance_valid(joystick_base):
+		return
+	var screen_size := get_viewport().get_visible_rect().size
+	joystick_default_position = Vector2(26.0, maxf(0.0, screen_size.y - joystick_base.size.y - 26.0))
+	joystick_base.position = joystick_default_position
+
 func _input(event: InputEvent) -> void:
 	var screen_size := get_viewport().get_visible_rect().size
 	if event is InputEventScreenTouch:
 		if event.pressed:
 			# Zona inferior direita fica reservada aos botões; não gira a câmera ao tocar neles.
 			var on_action_area: bool = (event.position.x > screen_size.x * 0.58) and (event.position.y > screen_size.y * 0.70)
-			if event.position.x < screen_size.x * 0.56 and event.position.y > screen_size.y * 0.42 and joystick_finger == -1:
+			if event.position.x < screen_size.x * 0.52 and joystick_finger == -1:
 				joystick_finger = event.index
-				# Analógico flutuante: nasce exatamente onde o dedo toca.
+				# Analógico flutuante: posiciona usando coordenadas locais da tela.
 				var half_size := joystick_base.size * 0.5
-				joystick_base.global_position = event.position - half_size
+				var desired := event.position - half_size
+				var max_x := maxf(0.0, screen_size.x * 0.52 - joystick_base.size.x)
+				var max_y := maxf(0.0, screen_size.y - joystick_base.size.y)
+				joystick_base.position = Vector2(clampf(desired.x, 0.0, max_x), clampf(desired.y, 0.0, max_y))
 				_update_joystick(event.position)
-			elif event.position.x >= screen_size.x * 0.48 and not on_action_area and camera_finger == -1:
+			elif event.position.x >= screen_size.x * 0.52 and not on_action_area and camera_finger == -1:
 				camera_finger = event.index
 				camera_last_position = event.position
 		else:
@@ -432,7 +443,7 @@ func _input(event: InputEvent) -> void:
 func _update_joystick(screen_position: Vector2) -> void:
 	if not is_instance_valid(joystick_base):
 		return
-	var center := joystick_base.global_position + joystick_base.size * 0.5
+	var center := joystick_base.position + joystick_base.size * 0.5
 	var offset := screen_position - center
 	var radius := joystick_radius
 	if offset.length() > radius:

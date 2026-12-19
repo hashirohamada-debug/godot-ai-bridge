@@ -22,6 +22,7 @@ var form_label: Label
 var character_parts: Array[MeshInstance3D] = []
 var current_form := 0
 var skin_index := 0
+var growth_level := 1
 var skin_names := ["NÚCLEO", "ESPECTRO", "BIOFERRO", "INFERNO", "GELO", "OURO"]
 var animation_time := 0.0
 var locomotion_blend := 0.0
@@ -127,6 +128,18 @@ func play_absorb_feedback() -> void:
 	if morphing or dissolved:
 		return
 	_start_morph(_copy_positions(current_positions), _copy_positions(current_positions))
+
+func set_growth_level(level: int) -> void:
+	growth_level = maxi(1, level)
+	var growth_scale := minf(1.0 + float(growth_level - 1) * 0.075, 2.25)
+	if is_instance_valid(voxel_visual):
+		voxel_visual.scale = Vector3.ONE * growth_scale
+	if is_instance_valid(collision_node):
+		collision_node.scale = Vector3.ONE * growth_scale
+	if is_instance_valid(camera_pivot):
+		var arm := camera_pivot.get_child(0) as SpringArm3D
+		if arm != null:
+			arm.spring_length = 11.0 + float(growth_level - 1) * 0.55
 
 func cycle_skin() -> void:
 	skin_index = (skin_index + 1) % skin_names.size()
@@ -579,7 +592,7 @@ func _set_form_label() -> void:
 		form_text = str(custom_object_name)
 	else:
 		form_text = str(form_names[current_form])
-	form_label.text = "FORMA: " + form_text + "  |  SKIN: " + str(skin_names[skin_index])
+	form_label.text = "NÍVEL " + str(growth_level) + "  |  " + form_text + "  |  " + str(skin_names[skin_index])
 
 func _smooth(t: float) -> float:
 	var x := clampf(t, 0.0, 1.0)

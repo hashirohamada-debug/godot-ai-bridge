@@ -1,6 +1,7 @@
 extends Node3D
 
 const PLAYER_SCRIPT = preload("res://scripts/player.gd")
+const MOBILE_JOYSTICK_SCRIPT = preload("res://addons/touch_controls_pro/VirtualJoystick.gd")
 
 var player_ref: Node
 var joystick_finger := -1
@@ -9,6 +10,7 @@ var joystick_origin := Vector2.ZERO
 var camera_last_position := Vector2.ZERO
 var joystick_base: Panel
 var joystick_knob: Panel
+var mobile_joystick: Control
 var camera_sensitivity := 0.0042
 var joystick_default_position := Vector2(24, 24)
 var joystick_radius := 66.0
@@ -467,15 +469,27 @@ func _create_mobile_controls() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
 
-	# Analógico virtual no canto inferior esquerdo.
-	joystick_base = Panel.new()
-	joystick_base.name = "MovementJoystick"
-	joystick_base.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	joystick_base.size = Vector2(164, 164)
-	joystick_base.position = joystick_default_position
-	joystick_base.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Touch Controls Pro: analógico dinâmico com isolamento por índice multitouch.
+	mobile_joystick = Control.new()
+	mobile_joystick.name = "VirtualJoystickPro"
+	mobile_joystick.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	mobile_joystick.position = Vector2.ZERO
+	mobile_joystick.size = Vector2(164, 164)
+	mobile_joystick.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mobile_joystick.set_script(MOBILE_JOYSTICK_SCRIPT)
+	mobile_joystick.set("mode", 1) # DYNAMIC
+	mobile_joystick.set("clamp_zone_radius", joystick_radius)
+	mobile_joystick.set("deadzone_radius", 10.0)
+	mobile_joystick.set("action_down", &"move_back")
+	layer.add_child(mobile_joystick)
+
+	var joystick_base_visual := Panel.new()
+	joystick_base_visual.name = "Base"
+	joystick_base_visual.size = Vector2(164, 164)
+	joystick_base_visual.position = Vector2.ZERO
+	joystick_base_visual.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var base_style := StyleBoxFlat.new()
-	base_style.bg_color = Color(0.04, 0.05, 0.07, 0.42)
+	base_style.bg_color = Color(0.035, 0.055, 0.075, 0.55)
 	base_style.corner_radius_top_left = 82
 	base_style.corner_radius_top_right = 82
 	base_style.corner_radius_bottom_left = 82
@@ -484,22 +498,23 @@ func _create_mobile_controls() -> void:
 	base_style.border_width_top = 2
 	base_style.border_width_right = 2
 	base_style.border_width_bottom = 2
-	base_style.border_color = Color(1, 1, 1, 0.35)
-	joystick_base.add_theme_stylebox_override("panel", base_style)
-	layer.add_child(joystick_base)
+	base_style.border_color = Color(0.35, 0.82, 0.94, 0.72)
+	joystick_base_visual.add_theme_stylebox_override("panel", base_style)
+	mobile_joystick.add_child(joystick_base_visual)
 
-	joystick_knob = Panel.new()
-	joystick_knob.size = Vector2(68, 68)
-	joystick_knob.position = Vector2(48, 48)
-	joystick_knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var knob_style := StyleBoxFlat.new()
-	knob_style.bg_color = Color(0.92, 0.94, 0.98, 0.78)
-	knob_style.corner_radius_top_left = 34
-	knob_style.corner_radius_top_right = 34
-	knob_style.corner_radius_bottom_left = 34
-	knob_style.corner_radius_bottom_right = 34
-	joystick_knob.add_theme_stylebox_override("panel", knob_style)
-	joystick_base.add_child(joystick_knob)
+	var joystick_tip_visual := Panel.new()
+	joystick_tip_visual.name = "Tip"
+	joystick_tip_visual.size = Vector2(66, 66)
+	joystick_tip_visual.position = Vector2(49, 49)
+	joystick_tip_visual.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var tip_style := StyleBoxFlat.new()
+	tip_style.bg_color = Color(0.78, 0.94, 1.0, 0.92)
+	tip_style.corner_radius_top_left = 33
+	tip_style.corner_radius_top_right = 33
+	tip_style.corner_radius_bottom_left = 33
+	tip_style.corner_radius_bottom_right = 33
+	joystick_tip_visual.add_theme_stylebox_override("panel", tip_style)
+	joystick_base_visual.add_child(joystick_tip_visual)
 
 	# Arrastar o lado direito da tela controla a câmera.
 	var camera_hint := Label.new()
@@ -583,36 +598,18 @@ func _update_joystick_default_position() -> void:
 	joystick_base.position = joystick_default_position
 
 func _input(event: InputEvent) -> void:
-	var screen_size := get_viewport().get_visible_rect().size
+	var screen_size: Vector2 = get_viewport().get_visible_rect().size
 	if event is InputEventScreenTouch:
 		if event.pressed:
-			# O lado esquerdo inteiro pertence ao analógico; nunca inicia rotação da câmera.
-			var joystick_rect: Rect2 = joystick_base.get_global_rect() if is_instance_valid(joystick_base) else Rect2()
-			var starts_on_left: bool = event.position.x < screen_size.x * 0.60 or joystick_rect.has_point(event.position)
-			var on_action_area: bool = (event.position.x > screen_size.x * 0.60) and (event.position.y > screen_size.y * 0.68)
-			if starts_on_left:
-				if joystick_finger == -1:
-					joystick_finger = event.index
-					var half_size: Vector2 = joystick_base.size * 0.5
-					var desired: Vector2 = event.position - half_size
-					var max_x: float = maxf(0.0, screen_size.x * 0.60 - joystick_base.size.x)
-					var max_y: float = maxf(0.0, screen_size.y - joystick_base.size.y)
-					joystick_base.position = Vector2(clampf(desired.x, 0.0, max_x), clampf(desired.y, 0.0, max_y))
-					_update_joystick(event.position)
-			elif event.position.x > screen_size.x * 0.62 and not on_action_area and camera_finger == -1:
+			# O joystick dinâmico captura o lado esquerdo. A câmera só recebe toques à direita.
+			var action_area: bool = event.position.y > screen_size.y * 0.68
+			if event.position.x > screen_size.x * 0.62 and not action_area and camera_finger == -1:
 				camera_finger = event.index
 				camera_last_position = event.position
-		else:
-			if event.index == joystick_finger:
-				joystick_finger = -1
-				_reset_joystick()
-			if event.index == camera_finger:
-				camera_finger = -1
-	elif event is InputEventScreenDrag:
-		if event.index == joystick_finger:
-			_update_joystick(event.position)
-			return
 		elif event.index == camera_finger:
+			camera_finger = -1
+	elif event is InputEventScreenDrag:
+		if event.index == camera_finger:
 			_rotate_camera(event.position - camera_last_position)
 			camera_last_position = event.position
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:

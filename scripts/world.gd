@@ -587,7 +587,7 @@ func _try_absorb_nearest() -> void:
 	while player_xp >= xp_to_next:
 		player_xp -= xp_to_next
 		player_level += 1
-		xp_to_next = int(40 + pow(float(player_level), 1.55) * 22.0)
+		xp_to_next = int(40 + pow(float(player_level), 1.15) * 5.0)
 		if is_instance_valid(player_ref) and player_ref.has_method("set_growth_level"):
 			player_ref.call("set_growth_level", player_level)
 	if is_instance_valid(target_label):

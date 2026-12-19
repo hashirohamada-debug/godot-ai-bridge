@@ -79,6 +79,9 @@ func _physics_process(delta: float) -> void:
 	else:
 		velocity.y = 0.0
 	move_and_slide()
+	# Câmera isométrica independente da rotação do personagem.
+	if is_instance_valid(camera_pivot):
+		camera_pivot.global_position = global_position + Vector3(0.0, 1.8, 0.0)
 
 func _process(delta: float) -> void:
 	if morphing:
@@ -91,6 +94,11 @@ func _process(delta: float) -> void:
 	if dissolved:
 		dissolve_time += delta
 		_update_dissolve()
+
+func play_absorb_feedback() -> void:
+	if morphing or dissolved:
+		return
+	_start_morph(_copy_positions(current_positions), _copy_positions(current_positions))
 
 func cycle_skin() -> void:
 	skin_index = (skin_index + 1) % skin_names.size()
@@ -452,15 +460,18 @@ func _add_humanoid_collision() -> void:
 
 func _add_camera() -> void:
 	camera_pivot = Node3D.new()
-	camera_pivot.position.y = 1.45
+	camera_pivot.name = "IsometricCameraRig"
+	camera_pivot.top_level = true
+	camera_pivot.rotation_degrees = Vector3(-34.0, 45.0, 0.0)
+	camera_pivot.global_position = global_position + Vector3(0.0, 1.8, 0.0)
 	add_child(camera_pivot)
 	var arm := SpringArm3D.new()
-	arm.spring_length = 5.2
-	arm.rotation_degrees.x = -10.0
+	arm.spring_length = 11.0
+	arm.margin = 0.25
 	camera_pivot.add_child(arm)
 	camera = Camera3D.new()
 	camera.current = true
-	camera.fov = 76.0
+	camera.fov = 54.0
 	arm.add_child(camera)
 
 func rotate_camera(delta_position: Vector2) -> void:

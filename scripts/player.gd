@@ -86,6 +86,8 @@ func _physics_process(delta: float) -> void:
 		3: active_speed = 5.6 # Poça: baixo perfil.
 		4: active_speed = 4.0 # Árvore: forma resistente.
 		5: active_speed = 10.0 # Veículo: maior velocidade.
+	if sprinting:
+		active_speed = 26.0
 	if custom_object_active:
 		active_speed = 6.0 if not sprinting else 20.0
 

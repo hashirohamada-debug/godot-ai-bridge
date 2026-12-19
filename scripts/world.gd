@@ -87,16 +87,6 @@ func _physics_process(delta: float) -> void:
 		bot.position.y = 0.05 + sin(Time.get_ticks_msec() * 0.003 + phase) * 0.08
 	_update_hud()
 
-func _process(delta: float) -> void:
-	if is_instance_valid(player_ref):
-		var target_scale := 1.0 + minf(float(player_level - 1) * 0.045, 1.15)
-		var current := player_ref.get("growth_level")
-		if int(current) != player_level:
-			player_ref.call("set_growth_level", player_level)
-		# Escala visual cresce com XP, sem alterar o raio de colisão de forma abrupta.
-		if player_ref.has_method("set_growth_level"):
-			player_ref.call("set_growth_level", player_level)
-
 func _setup_input_map() -> void:
 	for action in ["move_left", "move_right", "move_forward", "move_back", "jump", "sprint", "morph"]:
 		if not InputMap.has_action(action):
@@ -339,8 +329,8 @@ func _create_mobile_controls() -> void:
 	hud_score = _make_label(layer, "MASSA  0", Vector2(18, 43), Vector2(170, 26), HORIZONTAL_ALIGNMENT_LEFT, 14, Color("#65f0db"))
 	hud_level = _make_label(layer, "NÍVEL 1   •   0 / 48 XP", Vector2(18, 68), Vector2(230, 24), HORIZONTAL_ALIGNMENT_LEFT, 12, Color("#d6e7f1"))
 	hud_target = _make_label(layer, "COLETE BIO-ORbes", Vector2(18, 96), Vector2(270, 24), HORIZONTAL_ALIGNMENT_LEFT, 11, Color("#b8d0dc"))
-	_make_touch_button(layer, "PULAR", Vector2(-105, -205), Vector2(88, 46), Color("#57b9ff"), func(): Input.action_press("jump"))
-	_make_touch_button(layer, "CORRER", Vector2(-205, -145), Vector2(88, 42), Color("#e6a64d"), func(): Input.action_press("sprint"))
+	_make_touch_button(layer, "PULAR", Vector2(-105, -205), Vector2(88, 46), Color("#57b9ff"), Callable())
+	_make_touch_button(layer, "CORRER", Vector2(-205, -145), Vector2(88, 42), Color("#e6a64d"), Callable())
 	_make_touch_button(layer, "FORMA", Vector2(-105, -145), Vector2(88, 42), Color("#9e83ff"), _on_form_pressed)
 	_make_touch_button(layer, "SKIN", Vector2(-205, -95), Vector2(88, 42), Color("#49d8b9"), _on_skin_pressed)
 	_make_touch_button(layer, "ABSORVER", Vector2(-105, -95), Vector2(88, 42), Color("#55dca0"), _on_absorb_pressed)
@@ -406,7 +396,14 @@ func _make_touch_button(layer: CanvasLayer, caption: String, offset: Vector2, si
 	var pressed := normal.duplicate() as StyleBoxFlat
 	pressed.bg_color = accent.darkened(0.55)
 	button.add_theme_stylebox_override("pressed", pressed)
-	button.pressed.connect(callback)
+	if caption == "PULAR":
+		button.button_down.connect(_press_action.bind("jump"))
+		button.button_up.connect(_release_action.bind("jump"))
+	elif caption == "CORRER":
+		button.button_down.connect(_press_action.bind("sprint"))
+		button.button_up.connect(_release_action.bind("sprint"))
+	elif callback.is_valid():
+		button.pressed.connect(callback)
 	layer.add_child(button)
 	return button
 
@@ -516,3 +513,9 @@ func _on_skin_pressed() -> void:
 func _on_morph_pressed() -> void:
 	if is_instance_valid(player_ref):
 		player_ref.call("transform_into_looked_at_object")
+
+func _press_action(action: String) -> void:
+	Input.action_press(action)
+
+func _release_action(action: String) -> void:
+	Input.action_release(action)

@@ -66,8 +66,8 @@ func _setup_environment() -> void:
 	env.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
 	var sky_material := ProceduralSkyMaterial.new()
-	sky_material.sky_top_color = Color(0.055, 0.12, 0.22)
-	sky_material.sky_horizon_color = Color(0.42, 0.58, 0.66)
+	sky_material.sky_top_color = Color(0.20, 0.48, 0.78)
+	sky_material.sky_horizon_color = Color(0.66, 0.82, 0.91)
 	sky_material.ground_bottom_color = Color(0.035, 0.055, 0.06)
 	sky_material.ground_horizon_color = Color(0.20, 0.28, 0.27)
 	sky_material.sun_angle_max = 18.0
@@ -75,13 +75,13 @@ func _setup_environment() -> void:
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.72, 0.78, 0.88)
-	env.ambient_light_energy = 0.9
+	env.ambient_light_energy = 1.05
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.tonemap_exposure = 1.18
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.40, 0.55, 0.58)
 	env.fog_density = 0.004
-	env.glow_enabled = true
+	env.glow_enabled = false
 	env.glow_intensity = 0.28
 	env.glow_strength = 0.72
 	environment.environment = env
@@ -106,7 +106,7 @@ func _apply_retro_3d_style() -> void:
 				material.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 				material.roughness = 1.0
 				material.metallic = 0.0
-				material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+				material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
 				material.disable_receive_shadows = false
 
 func _collect_visual_nodes(node: Node, output: Array[Node]) -> void:
@@ -666,22 +666,7 @@ func _create_mobile_controls() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
 
-	# VesperaFX: pixel grid + Bayer dithering no mundo, sem afetar os botões da HUD.
-	var retro_overlay := ColorRect.new()
-	retro_overlay.name = "VesperaRetroPostFX"
-	retro_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
-	retro_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var retro_shader := load("res://addons/vespera_fx/main.gdshader") as Shader
-	if retro_shader != null:
-		var retro_material := ShaderMaterial.new()
-		retro_material.shader = retro_shader
-		retro_material.set_shader_parameter("u_pixelation_enabled", true)
-		retro_material.set_shader_parameter("u_pixelation_size", 2)
-		retro_material.set_shader_parameter("u_dither_mode", 1)
-		retro_material.set_shader_parameter("u_dither_level", 12)
-		retro_material.set_shader_parameter("u_palette_shading_enabled", false)
-		retro_overlay.material = retro_material
-	layer.add_child(retro_overlay)
+	# Renderização limpa low-poly: sem pixelização ou dithering de pós-processamento.
 
 	# Analógico FIXO no canto inferior esquerdo. O controle é processado aqui,
 	# sem depender do addon, para evitar conflito de áreas e falhas de multitouch.
@@ -752,7 +737,7 @@ func _create_mobile_controls() -> void:
 	
 	# Arrastar o lado direito da tela controla a câmera.
 	var camera_hint := Label.new()
-	camera_hint.text = "DESLIZE PARA MOVER A CÂMERA"
+	camera_hint.text = "ANALÓGICO DIREITO: CÂMERA"
 	camera_hint.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	camera_hint.position = Vector2(-250, -34)
 	camera_hint.add_theme_font_size_override("font_size", 11)

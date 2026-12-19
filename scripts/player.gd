@@ -79,7 +79,7 @@ func _physics_process(delta: float) -> void:
 	if not InputMap.has_action("jump"):
 		InputMap.add_action("jump")
 	var sprinting: bool = Input.is_action_pressed("sprint")
-	var active_speed: float = 26.0 if sprinting else WALK_SPEED
+	var active_speed: float = 36.0 if sprinting else WALK_SPEED
 	match current_form:
 		1: active_speed = 4.6 # Cubo: pesado e estável.
 		2: active_speed = 8.2 # Esfera: deslocamento rápido.
@@ -87,9 +87,9 @@ func _physics_process(delta: float) -> void:
 		4: active_speed = 4.0 # Árvore: forma resistente.
 		5: active_speed = 10.0 # Veículo: maior velocidade.
 	if sprinting:
-		active_speed = 26.0
+		active_speed = 36.0
 	if custom_object_active:
-		active_speed = 6.0 if not sprinting else 20.0
+		active_speed = 6.0 if not sprinting else 28.0
 
 	if has_input:
 		var target_velocity := move_direction * active_speed
@@ -207,7 +207,7 @@ func _create_speed_trail() -> void:
 	material.emission = Color(0.08, 0.55, 1.0)
 	material.emission_energy_multiplier = 1.8
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	for i in range(22):
+	for i in range(36):
 		var block := MeshInstance3D.new()
 		block.name = "SuperSpeedTrail_%02d" % i
 		block.mesh = cube
@@ -226,7 +226,7 @@ func _update_speed_trail(delta: float) -> void:
 			speed_trail_life[i] = maxf(0.0, speed_trail_life[i] - delta)
 			var block := speed_trail_nodes[i]
 			block.global_position += speed_trail_drift[i] * delta
-			var fade := speed_trail_life[i] / 0.42
+			var fade := speed_trail_life[i] / 0.58
 			block.scale = Vector3.ONE * (0.18 + fade * 0.72)
 			block.visible = speed_trail_life[i] > 0.0
 	if not sprinting or horizontal_speed < 7.0 or morphing or dissolved:
@@ -235,18 +235,18 @@ func _update_speed_trail(delta: float) -> void:
 	speed_trail_spawn_timer -= delta
 	if speed_trail_spawn_timer > 0.0:
 		return
-	speed_trail_spawn_timer = 0.045
+	speed_trail_spawn_timer = 0.025
 	var index := speed_trail_cursor
 	speed_trail_cursor = (speed_trail_cursor + 1) % speed_trail_nodes.size()
 	var block := speed_trail_nodes[index]
 	var behind := global_transform.basis.z.normalized()
 	var side := global_transform.basis.x.normalized() * randf_range(-0.75, 0.75)
-	block.global_position = global_position + behind * randf_range(0.65, 1.8) + side + Vector3.UP * randf_range(0.12, 1.5)
+	block.global_position = global_position + behind * randf_range(0.9, 2.4) + side + Vector3.UP * randf_range(0.12, 1.5)
 	block.scale = Vector3.ONE * randf_range(0.65, 1.35)
 	block.rotation = Vector3(randf() * TAU, randf() * TAU, randf() * TAU)
 	block.visible = true
-	speed_trail_life[index] = 0.42
-	speed_trail_drift[index] = behind * randf_range(5.0, 9.0) + Vector3.UP * randf_range(0.3, 1.4)
+	speed_trail_life[index] = 0.58
+	speed_trail_drift[index] = behind * randf_range(10.0, 16.0) + Vector3.UP * randf_range(0.3, 1.4)
 
 func _update_locomotion_animation(delta: float) -> void:
 	if voxel_visual == null or voxel_visual.multimesh == null or current_form != 0 or custom_object_active or morphing or dissolved:
@@ -255,8 +255,8 @@ func _update_locomotion_animation(delta: float) -> void:
 	var target_blend := clampf(horizontal_speed / RUN_SPEED, 0.0, 1.0)
 	locomotion_blend = move_toward(locomotion_blend, target_blend, delta * 5.5)
 	var moving := locomotion_blend > 0.025
-	var sprint_boost := 1.0 if not Input.is_action_pressed("sprint") else 1.85
-	var run_phase := animation_time * lerpf(2.2, 10.5, locomotion_blend) * sprint_boost
+	var sprint_boost := 1.0 if not Input.is_action_pressed("sprint") else 2.6
+	var run_phase := animation_time * lerpf(2.2, 13.5, locomotion_blend) * sprint_boost
 	var bob := absf(sin(run_phase * 2.0)) * (0.075 + (0.11 if sprint_boost > 1.0 else 0.0)) * locomotion_blend
 	var idle_breath := sin(animation_time * 2.0) * 0.018
 	var landing_squash := (landing_time / 0.18) * 0.10

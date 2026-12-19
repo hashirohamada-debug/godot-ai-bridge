@@ -1,37 +1,19 @@
-# VOXEL SHIFT — gameplay tools
+# Ferramentas ativas do jogo
 
-These add-ons are pure GDScript and do not require native binaries, Rust, C++, or Android ABI builds.
+O jogo mantém apenas sistemas necessários ao loop atual e compatíveis com Android/Godot 4.x.
 
-## Voxel destruction
+## Sistemas usados
 
-`voxel_destruction/voxel_destruction_tool.gd` exposes `VoxelDestructionTool.fracture()`.
-It replaces a MeshInstance3D with a bounded number of physics-driven cube fragments.
-The default cap is 180 fragments and fragments clean themselves up after 7 seconds.
-Use a lower cap on weaker phones.
+- **Movimentação:** controlador próprio em `scripts/player.gd`, preservando aceleração, inércia, salto, corrida e câmera em terceira pessoa.
+- **Controles móveis:** stick de movimento, controle de câmera separado e botões multitouch implementados no `scripts/world.gd`. Não habilitar outro plugin de joystick em paralelo.
+- **Pooling:** os orbes coletáveis são reaproveitados em vez de instanciados e destruídos continuamente.
+- **Skins:** materiais e acessórios procedurais do simbionte; a textura de pele usa FastNoiseLite/NoiseTexture2D nativos do Godot.
+- **Persistência:** `ConfigFile` nativo salva progresso e aparência em `user://bio_arena_progress.cfg`.
 
-Example:
+## Fora do manifesto ativo
 
-```gdscript
-const DESTRUCTION := preload("res://addons/voxel_destruction/voxel_destruction_tool.gd")
+FastPool, SaveKit, VesperaFX, Voxel Destruction e Simple State Machine foram retirados do conjunto de arquivos que a ponte aplica ao projeto. Não são dependências do gameplay atual. O código-fonte histórico ainda pode existir no repositório da ponte, mas não é enviado ao projeto Godot pelo manifesto.
 
-func break_prop(prop: MeshInstance3D) -> void:
-	DESTRUCTION.fracture(prop, get_tree().current_scene, 0.24, 3.5, 120, 5.0)
-```
+## Política
 
-## Simple state machine
-
-`simple_state_machine/simple_state_machine.gd` provides a small state machine for NPCs.
-Register enter/update/exit callbacks and switch states with `change_state()`.
-
-Example:
-
-```gdscript
-@onready var brain: SimpleStateMachine = $SimpleStateMachine
-
-func _ready() -> void:
-	brain.register_state(&"idle", _idle_enter, _idle_update)
-	brain.register_state(&"chase", _chase_enter, _chase_update, _chase_exit)
-	brain.change_state(&"idle")
-```
-
-These are deliberately lightweight building blocks, not a full replacement for the native Voxel Destruction or LimboAI extensions.
+Não importar um addon só porque existe. Cada dependência precisa resolver um problema real, ter licença verificável, não duplicar sistemas existentes e passar por teste no Android.

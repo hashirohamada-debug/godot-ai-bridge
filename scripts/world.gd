@@ -459,7 +459,8 @@ func _create_absorbables() -> void:
 		{"name":"ARBUSTO", "tier":3, "xp":32, "count":25, "radius":0.82, "color":Color(0.18,0.48,0.20)},
 		{"name":"ÁRVORE", "tier":4, "xp":55, "count":18, "radius":1.65, "color":Color(0.12,0.34,0.16)},
 		{"name":"ROCHA GIGANTE", "tier":5, "xp":90, "count":12, "radius":3.2, "color":Color(0.36,0.39,0.38)},
-		{"name":"ESTRUTURA", "tier":6, "xp":150, "count":7, "radius":5.0, "color":Color(0.45,0.34,0.23)}
+		{"name":"ESTRUTURA", "tier":6, "xp":150, "count":7, "radius":5.0, "color":Color(0.45,0.34,0.23)},
+		{"name":"NÚCLEO DO MUNDO", "tier":7, "xp":500, "count":1, "radius":14.0, "color":Color(0.12,0.58,0.82)}
 	]
 	for tier_data in tiers:
 		for i in range(int(tier_data["count"])):
@@ -467,7 +468,10 @@ func _create_absorbables() -> void:
 			item.name = "%s_T%d_%02d" % [tier_data["name"], int(tier_data["tier"]), i]
 			var angle := rng.randf_range(0.0, TAU)
 			var distance := rng.randf_range(12.0, 390.0)
-			item.position = Vector3(cos(angle) * distance, 0.0, sin(angle) * distance)
+			if int(tier_data["tier"]) == 7:
+				item.position = Vector3(470.0, 0.0, -470.0)
+			else:
+				item.position = Vector3(cos(angle) * distance, 0.0, sin(angle) * distance)
 			item.set_meta("tier", int(tier_data["tier"]))
 			item.set_meta("xp", int(tier_data["xp"]))
 			item.set_meta("display_name", str(tier_data["name"]))
@@ -525,6 +529,17 @@ func _create_absorbables() -> void:
 					structure_mesh.size = Vector3(5.0, 4.0, 5.0)
 					visual.mesh = structure_mesh
 					visual.position.y = 2.0
+				7:
+					var planet_mesh := SphereMesh.new()
+					planet_mesh.radius = 14.0
+					planet_mesh.height = 28.0
+					visual.mesh = planet_mesh
+					visual.position.y = 14.0
+					var glow_material := material.duplicate() as StandardMaterial3D
+					glow_material.emission_enabled = true
+					glow_material.emission = Color(0.04, 0.34, 0.62)
+					glow_material.emission_energy_multiplier = 1.6
+					visual.material_override = glow_material
 			if visual.mesh != null:
 				item.add_child(visual)
 			add_child(item)
@@ -549,7 +564,7 @@ func _update_absorption_hud() -> void:
 		target_label.text = "ALVO: %s — toque em ABSORVER" % item_name
 
 func _required_level_for_tier(tier: int) -> int:
-	return [0, 1, 3, 5, 8, 12, 18][clampi(tier, 0, 6)]
+	return [0, 1, 3, 5, 8, 12, 18, 25][clampi(tier, 0, 7)]
 
 func _try_absorb_nearest() -> void:
 	if not is_instance_valid(nearest_absorbable) or nearest_distance > 8.0:
@@ -582,6 +597,11 @@ func _try_absorb_nearest() -> void:
 
 func _create_car() -> void:
 	var car := Node3D.new()
+	car.name = "CARRO_ABSORVIVEL"
+	car.set_meta("tier", 5)
+	car.set_meta("xp", 90)
+	car.set_meta("display_name", "CARRO")
+	car.set_meta("bob", 0.0)
 	car.position = Vector3(6, 0, -7)
 	add_child(car)
 	var chassis := MeshInstance3D.new()
@@ -616,6 +636,7 @@ func _create_car() -> void:
 			rubber.albedo_color = Color(0.035, 0.035, 0.04)
 			wheel.material_override = rubber
 			car.add_child(wheel)
+	absorb_nodes.append(car)
 
 func _create_player() -> void:
 	var player := CharacterBody3D.new()

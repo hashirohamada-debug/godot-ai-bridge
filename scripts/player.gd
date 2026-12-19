@@ -430,10 +430,11 @@ func _add_voxel_system() -> void:
 	voxel_visual.multimesh = mm
 	var material := StandardMaterial3D.new()
 	material.vertex_color_use_as_albedo = true
-	material.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
-	material.specular_mode = BaseMaterial3D.SPECULAR_TOON
+	material.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT
+	material.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 	material.roughness = 1.0
 	material.metallic = 0.0
+	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	voxel_visual.material_override = material
 	add_child(voxel_visual)
 	# Paleta aplicada por instância para manter o visual leve no celular.

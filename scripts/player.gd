@@ -147,12 +147,10 @@ func _build_character() -> void:
 
 	# Olhos brancos grandes e inclinados, sem pupilas humanas.
 	for side in [-1.0, 1.0]:
-		var eye := _add_sphere(body_visual, Vector3(side * 0.205, 1.91, -0.374), Vector3(0.205, 0.105, 0.075), eye_material)
-		eye.rotation.z = side * -0.32
 		var eye_shadow := _add_sphere(body_visual, Vector3(side * 0.205, 1.91, -0.342), Vector3(0.245, 0.145, 0.055), dark_material)
 		eye_shadow.rotation.z = side * -0.32
-		eye.reparent(body_visual)
-		eye.position.z = -0.405
+		var eye := _add_sphere(body_visual, Vector3(side * 0.205, 1.91, -0.405), Vector3(0.205, 0.105, 0.075), eye_material)
+		eye.rotation.z = side * -0.32
 
 	# Boca escura larga, com pequenos dentes orgânicos.
 	_add_sphere(body_visual, Vector3(0, 1.57, -0.435), Vector3(0.30, 0.105, 0.055), dark_material)

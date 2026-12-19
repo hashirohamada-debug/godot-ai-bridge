@@ -274,7 +274,7 @@ func _create_animals() -> void:
 		body.mesh = body_mesh
 		body.scale = Vector3(1.25, 0.8, 0.8)
 		body.position.y = 0.72
-		var fur := StandardMaterial3D.new()
+		var fur: StandardMaterial3D = StandardMaterial3D.new()
 		fur.albedo_color = Color(0.88, 0.84, 0.72)
 		body.material_override = fur
 		animal.add_child(body)

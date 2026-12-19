@@ -61,9 +61,18 @@ func _physics_process(delta: float) -> void:
 	var move_direction: Vector3 = (camera_right * input_vector.x - camera_forward * input_vector.y).normalized()
 	var has_input: bool = input_vector.length() > 0.10 and move_direction.length() > 0.01
 	var acceleration := GROUND_ACCELERATION if is_on_floor() else AIR_ACCELERATION
+	var active_speed: float = WALK_SPEED
+	match current_form:
+		1: active_speed = 4.6 # Cubo: pesado e estável.
+		2: active_speed = 8.2 # Esfera: deslocamento rápido.
+		3: active_speed = 5.6 # Poça: baixo perfil.
+		4: active_speed = 4.0 # Árvore: forma resistente.
+		5: active_speed = 10.0 # Veículo: maior velocidade.
+	if custom_object_active:
+		active_speed = 6.0
 
 	if has_input:
-		var target_velocity := move_direction * WALK_SPEED
+		var target_velocity := move_direction * active_speed
 		velocity.x = move_toward(velocity.x, target_velocity.x, acceleration * delta)
 		velocity.z = move_toward(velocity.z, target_velocity.z, acceleration * delta)
 		if not morphing and not dissolved:

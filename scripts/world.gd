@@ -10,6 +10,8 @@ var joystick_origin := Vector2.ZERO
 var camera_last_position := Vector2.ZERO
 var joystick_base: Panel
 var joystick_knob: Panel
+var camera_joystick_base: Panel
+var camera_joystick_knob: Panel
 var mobile_joystick: Control
 var camera_sensitivity := 0.0042
 var joystick_default_position := Vector2(24, 24)
@@ -723,6 +725,30 @@ func _create_mobile_controls() -> void:
 	joystick_knob.add_theme_stylebox_override("panel", knob_style)
 	joystick_base.add_child(joystick_knob)
 	joystick_radius = 47.0
+
+	# Analógico direito independente para controlar a câmera.
+	camera_joystick_base = Panel.new()
+	camera_joystick_base.name = "CameraJoystickBase"
+	camera_joystick_base.size = Vector2(154, 154)
+	camera_joystick_base.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var camera_base_style := StyleBoxFlat.new()
+	camera_base_style.bg_color = Color(0.025, 0.045, 0.065, 0.68)
+	camera_base_style.set_corner_radius_all(77)
+	camera_base_style.set_border_width_all(3)
+	camera_base_style.border_color = Color(0.30, 0.82, 0.48, 0.90)
+	camera_joystick_base.add_theme_stylebox_override("panel", camera_base_style)
+	layer.add_child(camera_joystick_base)
+	camera_joystick_knob = Panel.new()
+	camera_joystick_knob.name = "CameraJoystickKnob"
+	camera_joystick_knob.size = Vector2(62, 62)
+	camera_joystick_knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var camera_knob_style := StyleBoxFlat.new()
+	camera_knob_style.bg_color = Color(0.78, 0.96, 0.82, 0.96)
+	camera_knob_style.set_corner_radius_all(31)
+	camera_knob_style.set_border_width_all(2)
+	camera_knob_style.border_color = Color(0.20, 0.72, 0.38, 1.0)
+	camera_joystick_knob.add_theme_stylebox_override("panel", camera_knob_style)
+	camera_joystick_base.add_child(camera_joystick_knob)
 	
 	# Arrastar o lado direito da tela controla a câmera.
 	var camera_hint := Label.new()
@@ -853,6 +879,10 @@ func _update_joystick_default_position() -> void:
 		return
 	var screen_size: Vector2 = get_viewport().get_visible_rect().size
 	joystick_base.position = Vector2(22.0, maxf(18.0, screen_size.y - joystick_base.size.y - 26.0))
+	if is_instance_valid(camera_joystick_base):
+		camera_joystick_base.position = Vector2(maxf(18.0, screen_size.x - camera_joystick_base.size.x - 22.0), maxf(18.0, screen_size.y - camera_joystick_base.size.y - 26.0))
+		if is_instance_valid(camera_joystick_knob):
+			camera_joystick_knob.position = (camera_joystick_base.size - camera_joystick_knob.size) * 0.5
 	joystick_default_position = joystick_base.position
 	if is_instance_valid(joystick_knob):
 		joystick_knob.position = (joystick_base.size - joystick_knob.size) * 0.5
@@ -868,18 +898,21 @@ func _input(event: InputEvent) -> void:
 			elif event.position.x > screen_size.x * 0.52 and event.position.y < screen_size.y * 0.70 and camera_finger == -1:
 				camera_finger = event.index
 				camera_last_position = event.position
+				_update_camera_joystick(event.position)
 		else:
 			if event.index == joystick_finger:
 				joystick_finger = -1
 				_reset_joystick()
 			elif event.index == camera_finger:
 				camera_finger = -1
+				_reset_camera_joystick()
 	elif event is InputEventScreenDrag:
 		if event.index == joystick_finger:
 			_update_joystick(event.position)
 		elif event.index == camera_finger:
 			_rotate_camera(event.position - camera_last_position)
 			camera_last_position = event.position
+			_update_camera_joystick(event.position)
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
 		if event.pressed:
 			camera_finger = -2
@@ -923,6 +956,19 @@ func _reset_joystick() -> void:
 		joystick_base.position = joystick_default_position
 	for action in ["move_left", "move_right", "move_forward", "move_back"]:
 		Input.action_release(action)
+
+func _update_camera_joystick(screen_position: Vector2) -> void:
+	if not is_instance_valid(camera_joystick_base) or not is_instance_valid(camera_joystick_knob):
+		return
+	var center: Vector2 = camera_joystick_base.global_position + camera_joystick_base.size * 0.5
+	var offset := screen_position - center
+	if offset.length() > joystick_radius:
+		offset = offset.normalized() * joystick_radius
+	camera_joystick_knob.position = (camera_joystick_base.size - camera_joystick_knob.size) * 0.5 + offset
+
+func _reset_camera_joystick() -> void:
+	if is_instance_valid(camera_joystick_knob) and is_instance_valid(camera_joystick_base):
+		camera_joystick_knob.position = (camera_joystick_base.size - camera_joystick_knob.size) * 0.5
 
 func _rotate_camera(delta_position: Vector2) -> void:
 	if not is_instance_valid(player_ref):

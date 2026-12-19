@@ -469,6 +469,23 @@ func _create_mobile_controls() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
 
+	# VesperaFX: pixel grid + Bayer dithering no mundo, sem afetar os botões da HUD.
+	var retro_overlay := ColorRect.new()
+	retro_overlay.name = "VesperaRetroPostFX"
+	retro_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	retro_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var retro_shader := load("res://addons/vespera_fx/main.gdshader") as Shader
+	if retro_shader != null:
+		var retro_material := ShaderMaterial.new()
+		retro_material.shader = retro_shader
+		retro_material.set_shader_parameter("u_pixelation_enabled", true)
+		retro_material.set_shader_parameter("u_pixelation_size", 2)
+		retro_material.set_shader_parameter("u_dither_mode", 1)
+		retro_material.set_shader_parameter("u_dither_level", 12)
+		retro_material.set_shader_parameter("u_palette_shading_enabled", false)
+		retro_overlay.material = retro_material
+	layer.add_child(retro_overlay)
+
 	# Touch Controls Pro: analógico dinâmico com isolamento por índice multitouch.
 	mobile_joystick = Control.new()
 	mobile_joystick.name = "VirtualJoystickPro"

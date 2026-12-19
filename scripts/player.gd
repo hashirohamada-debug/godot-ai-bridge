@@ -457,7 +457,7 @@ func rotate_camera(delta_position: Vector2) -> void:
 func _set_form_label() -> void:
 	if not is_instance_valid(form_label):
 		return
-	var form_text := custom_object_name if custom_object_active else form_names[current_form]
+	var form_text: String = str(custom_object_name) if custom_object_active else str(form_names[current_form])
 	form_label.text = "FORMA: " + form_text + "  |  SKIN: " + skin_names[skin_index]
 
 func _smooth(t: float) -> float:

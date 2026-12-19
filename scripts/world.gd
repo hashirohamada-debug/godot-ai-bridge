@@ -553,7 +553,7 @@ func _update_absorption_hud() -> void:
 	if not is_instance_valid(target_label):
 		return
 	if not is_instance_valid(nearest_absorbable):
-		target_label.text = "EXPLORE — encontre algo para absorver"
+		target_label.text = "EXPLORE • MOVIMENTO LIVRE"
 		return
 	var item_tier := int(nearest_absorbable.get_meta("tier", 1))
 	var item_name := str(nearest_absorbable.get_meta("display_name", "OBJETO"))
@@ -745,68 +745,19 @@ func _create_mobile_controls() -> void:
 	camera_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(camera_hint)
 
-	var morph_button := Button.new()
-	morph_button.text = "ABSORVER"
-	morph_button.custom_minimum_size = Vector2(142, 60)
-	morph_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	morph_button.position = Vector2(-158, -82)
-	morph_button.add_theme_font_size_override("font_size", 13)
-	_style_touch_button(morph_button, Color(0.10, 0.72, 0.92))
-	morph_button.pressed.connect(_try_absorb_nearest)
-	layer.add_child(morph_button)
-
-	var skin_button := Button.new()
-	skin_button.text = "TROCAR SKIN"
-	skin_button.custom_minimum_size = Vector2(126, 42)
-	skin_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	skin_button.position = Vector2(-142, -192)
-	skin_button.add_theme_font_size_override("font_size", 11)
-	_style_touch_button(skin_button, Color(0.18, 0.58, 0.78))
-	skin_button.pressed.connect(_on_skin_pressed)
-	layer.add_child(skin_button)
-
-	var form_button := Button.new()
-	form_button.text = "CICLAR FORMA"
-	form_button.custom_minimum_size = Vector2(126, 42)
-	form_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	form_button.position = Vector2(-142, -244)
-	form_button.add_theme_font_size_override("font_size", 11)
-	_style_touch_button(form_button, Color(0.18, 0.58, 0.78))
-	form_button.pressed.connect(_on_form_pressed)
-	layer.add_child(form_button)
-
-	var dissolve_button := Button.new()
-	dissolve_button.text = "ESPALHAR BLOCOS"
-	dissolve_button.custom_minimum_size = Vector2(142, 46)
-	dissolve_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	dissolve_button.position = Vector2(-158, -142)
-	dissolve_button.add_theme_font_size_override("font_size", 11)
-	_style_touch_button(dissolve_button, Color(0.15, 0.78, 0.72))
-	dissolve_button.pressed.connect(_on_dissolve_pressed)
-	layer.add_child(dissolve_button)
-
+	# Botão de salto compacto fora da área dos dois analógicos.
 	var jump_button := Button.new()
 	jump_button.text = "PULAR"
-	jump_button.custom_minimum_size = Vector2(92, 52)
-	jump_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	jump_button.position = Vector2(-278, -82)
-	_style_touch_button(jump_button, Color(0.20, 0.78, 0.95))
+	jump_button.custom_minimum_size = Vector2(86, 48)
+	jump_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	jump_button.position = Vector2(-104, 68)
+	_style_touch_button(jump_button, Color(0.35, 0.78, 0.42))
 	jump_button.button_down.connect(_press_action.bind("jump"))
 	jump_button.button_up.connect(_release_action.bind("jump"))
 	layer.add_child(jump_button)
 
-	var sprint_button := Button.new()
-	sprint_button.text = "CORRER"
-	sprint_button.custom_minimum_size = Vector2(92, 46)
-	sprint_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	sprint_button.position = Vector2(-278, -140)
-	_style_touch_button(sprint_button, Color(0.95, 0.58, 0.16))
-	sprint_button.button_down.connect(_press_action.bind("sprint"))
-	sprint_button.button_up.connect(_release_action.bind("sprint"))
-	layer.add_child(sprint_button)
-
 	var title := Label.new()
-	title.text = "FORMA: HUMANOIDE"
+	title.text = "GORILLA MOVEMENT"
 	title.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	title.position = Vector2(18, 18)
 	title.add_theme_font_size_override("font_size", 18)

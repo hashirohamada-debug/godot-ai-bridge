@@ -880,7 +880,7 @@ func _input(event: InputEvent) -> void:
 			if event.position.x < screen_size.x * 0.52 and event.position.y > screen_size.y * 0.38 and joystick_finger == -1:
 				joystick_finger = event.index
 				_update_joystick(event.position)
-			elif event.position.x > screen_size.x * 0.52 and event.position.y < screen_size.y * 0.70 and camera_finger == -1:
+			elif event.position.x > screen_size.x * 0.52 and camera_finger == -1:
 				camera_finger = event.index
 				camera_last_position = event.position
 				_update_camera_joystick(event.position)

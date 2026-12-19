@@ -308,9 +308,9 @@ func _play_morph_pulse() -> void:
 
 func _set_form_label() -> void:
 	if is_instance_valid(form_label):
-		var label_text := form_names[current_form]
+		var label_text: String = str(form_names[current_form])
 		if custom_object_active:
-			label_text = custom_object_name.to_upper()
+			label_text = str(custom_object_name).to_upper()
 		form_label.text = label_text + "  |  " + skin_names[skin_index]
 
 func _smooth(t: float) -> float:

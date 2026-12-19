@@ -392,7 +392,7 @@ func _create_mobile_controls() -> void:
 func _update_joystick_default_position() -> void:
 	if not is_instance_valid(joystick_base):
 		return
-	var screen_size := get_viewport().get_visible_rect().size
+	var screen_size: Vector2 = get_viewport().get_visible_rect().size
 	joystick_default_position = Vector2(26.0, maxf(0.0, screen_size.y - joystick_base.size.y - 26.0))
 	joystick_base.position = joystick_default_position
 
@@ -401,16 +401,16 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if event.pressed:
 			# O lado esquerdo inteiro pertence ao analógico; nunca inicia rotação da câmera.
-			var joystick_rect := joystick_base.get_global_rect() if is_instance_valid(joystick_base) else Rect2()
+			var joystick_rect: Rect2 = joystick_base.get_global_rect() if is_instance_valid(joystick_base) else Rect2()
 			var starts_on_left := event.position.x < screen_size.x * 0.60 or joystick_rect.has_point(event.position)
 			var on_action_area: bool = (event.position.x > screen_size.x * 0.60) and (event.position.y > screen_size.y * 0.68)
 			if starts_on_left:
 				if joystick_finger == -1:
 					joystick_finger = event.index
-					var half_size := joystick_base.size * 0.5
-					var desired := event.position - half_size
-					var max_x := maxf(0.0, screen_size.x * 0.60 - joystick_base.size.x)
-					var max_y := maxf(0.0, screen_size.y - joystick_base.size.y)
+					var half_size: Vector2 = joystick_base.size * 0.5
+					var desired: Vector2 = event.position - half_size
+					var max_x: float = maxf(0.0, screen_size.x * 0.60 - joystick_base.size.x)
+					var max_y: float = maxf(0.0, screen_size.y - joystick_base.size.y)
 					joystick_base.position = Vector2(clampf(desired.x, 0.0, max_x), clampf(desired.y, 0.0, max_y))
 					_update_joystick(event.position)
 			elif event.position.x > screen_size.x * 0.62 and not on_action_area and camera_finger == -1:
@@ -442,19 +442,19 @@ func _input(event: InputEvent) -> void:
 func _update_joystick(screen_position: Vector2) -> void:
 	if not is_instance_valid(joystick_base):
 		return
-	var center := joystick_base.position + joystick_base.size * 0.5
-	var offset := screen_position - center
+	var center: Vector2 = joystick_base.position + joystick_base.size * 0.5
+	var offset: Vector2 = screen_position - center
 	var radius := joystick_radius
 	if offset.length() > radius:
 		offset = offset.normalized() * radius
 	joystick_knob.position = joystick_base.size * 0.5 - joystick_knob.size * 0.5 + offset
-	var strength := offset / radius
+	var strength: Vector2 = offset / radius
 	# Zona morta pequena evita passos involuntários; a curva mantém precisão perto do centro.
-	var magnitude := strength.length()
+	var magnitude: float = strength.length()
 	if magnitude < 0.08:
 		strength = Vector2.ZERO
 	else:
-		var curved_magnitude := pow(inverse_lerp(0.08, 1.0, minf(magnitude, 1.0)), 1.08)
+		var curved_magnitude: float = pow(inverse_lerp(0.08, 1.0, minf(magnitude, 1.0)), 1.08)
 		strength = strength.normalized() * curved_magnitude
 	_set_move_action("move_right", maxf(strength.x, 0.0))
 	_set_move_action("move_left", maxf(-strength.x, 0.0))

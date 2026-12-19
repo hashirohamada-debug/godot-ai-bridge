@@ -27,6 +27,7 @@ var form_names := ["HUMANOIDE", "CUBO", "ESFERA", "POÇA", "ÁRVORE", "VEÍCULO"
 var custom_object_name := ""
 var custom_object_active := false
 var custom_object_positions: Array[Vector3] = []
+var absorbed_object: MeshInstance3D
 var dissolved := false
 var dissolve_time := 0.0
 var dissolve_offsets: Array[Vector3] = []
@@ -73,6 +74,7 @@ func _process(delta: float) -> void:
 func cycle_form() -> void:
 	if morphing:
 		return
+	_release_absorbed_object()
 	custom_object_active = false
 	var next_form := (current_form + 1) % form_names.size()
 	_start_morph(_copy_positions(current_positions), _build_form_positions(next_form))
@@ -88,14 +90,21 @@ func transform_into_looked_at_object() -> bool:
 		return false
 	var shape := _sample_mesh_shape(target)
 	if shape.size() < 12:
-		cycle_form()
 		return false
+	_release_absorbed_object()
+	absorbed_object = target
+	absorbed_object.visible = false
 	custom_object_positions = shape
 	custom_object_active = true
 	custom_object_name = target.name.to_upper()
 	_start_morph(_copy_positions(current_positions), _copy_positions(custom_object_positions))
 	_set_form_label()
 	return true
+
+func _release_absorbed_object() -> void:
+	if is_instance_valid(absorbed_object):
+		absorbed_object.visible = true
+	absorbed_object = null
 
 func toggle_dissolve() -> void:
 	if morphing:
@@ -269,25 +278,30 @@ func _sample_mesh_shape(target: MeshInstance3D) -> Array[Vector3]:
 func _find_looked_at_mesh() -> MeshInstance3D:
 	if camera == null:
 		return null
-	var viewport_size := get_viewport().get_visible_rect().size
-	var screen_center := viewport_size * 0.5
+	var screen_center := get_viewport().get_visible_rect().size * 0.5
 	var best: MeshInstance3D
-	var best_distance := 105.0
+	var best_score := INF
 	var nodes: Array[Node] = []
 	_collect_mesh_nodes(get_tree().current_scene, nodes)
 	for node in nodes:
-		if node == self or not node is MeshInstance3D:
+		if not node is MeshInstance3D:
 			continue
 		var mesh_node := node as MeshInstance3D
-		if mesh_node.mesh == null or not camera.is_position_behind(mesh_node.global_position):
+		if mesh_node == self or mesh_node.mesh == null or not mesh_node.is_visible_in_tree():
+			continue
+		if mesh_node == absorbed_object or is_ancestor_of(mesh_node):
+			continue
+		if camera.is_position_behind(mesh_node.global_position):
 			continue
 		var distance_world := global_position.distance_to(mesh_node.global_position)
-		if distance_world > 12.0:
+		if distance_world < 0.65 or distance_world > 8.0:
 			continue
 		var screen_pos := camera.unproject_position(mesh_node.global_position)
 		var screen_distance := screen_pos.distance_to(screen_center)
-		if screen_distance < best_distance:
-			best_distance = screen_distance
+		# Prioriza o objeto no centro da mira, mas penaliza objetos distantes.
+		var score := screen_distance + distance_world * 7.0
+		if screen_distance < 145.0 and score < best_score:
+			best_score = score
 			best = mesh_node
 	return best
 
@@ -310,9 +324,9 @@ func _apply_collision_for_current_form() -> void:
 		return
 	if custom_object_active:
 		var custom_box := BoxShape3D.new()
-		custom_box.size = Vector3(1.2, 1.6, 1.2)
+		custom_box.size = Vector3(1.05, 1.35, 1.05)
 		collision_node.shape = custom_box
-		collision_node.position = Vector3(0, 0.85, 0)
+		collision_node.position = Vector3(0, 0.72, 0)
 		return
 	match current_form:
 		0:
@@ -352,13 +366,20 @@ func _add_voxel_system() -> void:
 	voxel_visual.multimesh = mm
 	var material := StandardMaterial3D.new()
 	material.vertex_color_use_as_albedo = true
-	material.albedo_color = Color(0.95, 0.48, 0.17)
-	material.roughness = 0.78
+	material.roughness = 0.34
+	material.metallic = 0.62
+	material.metallic_specular = 0.78
 	voxel_visual.material_override = material
 	add_child(voxel_visual)
+	# Skin "Núcleo": placas grafite com circuitos ciano e pontos de energia âmbar.
 	for i in range(VOXEL_COUNT):
-		var hue := 0.07 + float(i % 13) * 0.002
-		mm.set_instance_color(i, Color.from_hsv(hue, 0.72, 0.94))
+		var part := i % 6
+		var color := Color(0.075, 0.105, 0.14)
+		if part == 4 or part == 5:
+			color = Color(0.08, 0.72, 0.82) if i % 4 != 0 else Color(1.0, 0.48, 0.12)
+		elif i % 11 == 0:
+			color = Color(0.22, 0.31, 0.37)
+		mm.set_instance_color(i, color)
 
 func _add_humanoid_collision() -> void:
 	collision_node = CollisionShape3D.new()

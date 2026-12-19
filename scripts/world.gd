@@ -204,12 +204,9 @@ func _create_mobile_controls() -> void:
 	title.position = Vector2(18, 18)
 	title.add_theme_font_size_override("font_size", 18)
 	layer.add_child(title)
-	get_tree().process_frame.connect(func(): _assign_form_label(title), CONNECT_ONE_SHOT)
-
-func _assign_form_label(label: Label) -> void:
 	var player := get_node_or_null("Player")
 	if player:
-		player.form_label = label
+		player.form_label = title
 
 func _on_morph_pressed() -> void:
 	var player := get_node_or_null("Player")

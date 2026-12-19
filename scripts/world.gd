@@ -402,7 +402,7 @@ func _input(event: InputEvent) -> void:
 		if event.pressed:
 			# O lado esquerdo inteiro pertence ao analógico; nunca inicia rotação da câmera.
 			var joystick_rect: Rect2 = joystick_base.get_global_rect() if is_instance_valid(joystick_base) else Rect2()
-			var starts_on_left := event.position.x < screen_size.x * 0.60 or joystick_rect.has_point(event.position)
+			var starts_on_left: bool = event.position.x < screen_size.x * 0.60 or joystick_rect.has_point(event.position)
 			var on_action_area: bool = (event.position.x > screen_size.x * 0.60) and (event.position.y > screen_size.y * 0.68)
 			if starts_on_left:
 				if joystick_finger == -1:

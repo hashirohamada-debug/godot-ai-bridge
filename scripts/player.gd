@@ -11,6 +11,7 @@ var character_parts: Array[MeshInstance3D] = []
 var voxel_visual: MultiMeshInstance3D
 var voxel_positions: Array[Vector3] = []
 var target_positions: Array[Vector3] = []
+var scatter_positions: Array[Vector3] = []
 var current_form := 0
 var morphing := false
 var morph_progress := 1.0
@@ -30,6 +31,8 @@ func _physics_process(delta: float) -> void:
 		Input.get_action_strength("move_back") - Input.get_action_strength("move_forward")
 	)
 	input_dir = input_dir.normalized()
+	if Input.is_action_just_pressed("morph"):
+		cycle_form()
 	var direction := Vector3(input_dir.x, 0.0, input_dir.y)
 	if direction.length() > 0.01:
 		var target_angle := atan2(direction.x, direction.z)
@@ -48,10 +51,13 @@ func _physics_process(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	if morphing:
-		morph_progress = minf(morph_progress + delta * 2.8, 1.0)
+		morph_progress = minf(morph_progress + delta * 1.8, 1.0)
 		_update_voxel_transforms()
 		if morph_progress >= 1.0:
 			morphing = false
+			voxel_visual.visible = current_form != 0
+			for part in character_parts:
+				part.visible = current_form == 0
 
 func cycle_form() -> void:
 	current_form = (current_form + 1) % form_names.size()
@@ -60,26 +66,30 @@ func cycle_form() -> void:
 func _begin_morph() -> void:
 	morphing = true
 	morph_progress = 0.0
+	voxel_visual.visible = true
+	for part in character_parts:
+		part.visible = false
 	for i in range(VOXEL_COUNT):
 		var scatter := Vector3(
-			 sin(float(i) * 12.9898) * 1.5,
-			 1.0 + absf(cos(float(i) * 7.13)) * 2.2,
-			 cos(float(i) * 5.731) * 1.5
+			sin(float(i) * 12.9898) * 1.8,
+			0.8 + absf(cos(float(i) * 7.13)) * 2.5,
+			cos(float(i) * 5.731) * 1.8
 		)
+		voxel_positions[i] = _form_position(i, current_form)
+		scatter_positions[i] = scatter
 		target_positions[i] = _form_position(i, current_form)
-		voxel_positions[i] = scatter
-	for part in character_parts:
-		part.visible = current_form != 0
-	voxel_visual.visible = current_form != 0
 	_update_form_label()
 
 func _update_voxel_transforms() -> void:
 	var mm := voxel_visual.multimesh
+	var t := _ease(morph_progress)
 	for i in range(VOXEL_COUNT):
-		var p := voxel_positions[i].lerp(target_positions[i], _ease(morph_progress))
-		var scale_factor := 1.0
-		if current_form == 3:
-			scale_factor = 0.72
+		var p: Vector3
+		if morph_progress < 0.5:
+			p = voxel_positions[i].lerp(scatter_positions[i], _ease(morph_progress * 2.0))
+		else:
+			p = scatter_positions[i].lerp(target_positions[i], _ease((morph_progress - 0.5) * 2.0))
+		var scale_factor := 0.72 if current_form == 3 else 1.0
 		var transform := Transform3D(Basis().scaled(Vector3.ONE * scale_factor), p)
 		mm.set_instance_transform(i, transform)
 
@@ -90,6 +100,7 @@ func _build_form_shapes() -> void:
 	for i in range(VOXEL_COUNT):
 		voxel_positions.append(_form_position(i, 0))
 		target_positions.append(_form_position(i, 0))
+		scatter_positions.append(Vector3.ZERO)
 	_update_voxel_transforms()
 
 func _form_position(index: int, form: int) -> Vector3:

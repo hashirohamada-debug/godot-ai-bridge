@@ -12,6 +12,9 @@ var voxel_visual: MultiMeshInstance3D
 var voxel_positions: Array[Vector3] = []
 var target_positions: Array[Vector3] = []
 var scatter_positions: Array[Vector3] = []
+var source_positions: Array[Vector3] = []
+var collision_node: CollisionShape3D
+var collision_shape_humanoid: Shape3D
 var current_form := 0
 var morphing := false
 var morph_progress := 1.0
@@ -38,8 +41,9 @@ func _physics_process(delta: float) -> void:
 		var target_angle := atan2(direction.x, direction.z)
 		rotation.y = lerp_angle(rotation.y, target_angle, TURN_SPEED * delta)
 		var speed := WALK_SPEED * (0.62 if current_form == 3 else 1.0)
-		velocity.x = direction.x * speed
-		velocity.z = direction.z * speed
+		var move_direction := direction.rotated(Vector3.UP, camera_pivot.rotation.y)
+		velocity.x = move_direction.x * speed
+		velocity.z = move_direction.z * speed
 	else:
 		velocity.x = move_toward(velocity.x, 0.0, WALK_SPEED * 5.0 * delta)
 		velocity.z = move_toward(velocity.z, 0.0, WALK_SPEED * 5.0 * delta)
@@ -58,40 +62,71 @@ func _process(delta: float) -> void:
 			voxel_visual.visible = current_form != 0
 			for part in character_parts:
 				part.visible = current_form == 0
+			_apply_form_collision()
 
 func cycle_form() -> void:
-	current_form = (current_form + 1) % form_names.size()
-	_begin_morph()
+	if morphing:
+		return
+	var next_form := (current_form + 1) % form_names.size()
+	_begin_morph(current_form, next_form)
+	current_form = next_form
 
-func _begin_morph() -> void:
+func _begin_morph(from_form: int, to_form: int) -> void:
 	morphing = true
 	morph_progress = 0.0
 	voxel_visual.visible = true
 	for part in character_parts:
 		part.visible = false
 	for i in range(VOXEL_COUNT):
-		var scatter := Vector3(
-			sin(float(i) * 12.9898) * 1.8,
-			0.8 + absf(cos(float(i) * 7.13)) * 2.5,
-			cos(float(i) * 5.731) * 1.8
+		source_positions[i] = _form_position(i, from_form)
+		scatter_positions[i] = Vector3(
+			sin(float(i) * 12.9898) * (1.7 + float(i % 5) * 0.12),
+			0.7 + absf(cos(float(i) * 7.13)) * 2.4,
+			cos(float(i) * 5.731) * (1.7 + float(i % 7) * 0.1)
 		)
-		voxel_positions[i] = _form_position(i, current_form)
-		scatter_positions[i] = scatter
-		target_positions[i] = _form_position(i, current_form)
+		target_positions[i] = _form_position(i, to_form)
 	_update_form_label()
+	_update_voxel_transforms()
 
 func _update_voxel_transforms() -> void:
+	if not is_instance_valid(voxel_visual) or voxel_visual.multimesh == null:
+		return
 	var mm := voxel_visual.multimesh
-	var t := _ease(morph_progress)
+	var t := clampf(morph_progress, 0.0, 1.0)
 	for i in range(VOXEL_COUNT):
 		var p: Vector3
-		if morph_progress < 0.5:
-			p = voxel_positions[i].lerp(scatter_positions[i], _ease(morph_progress * 2.0))
+		if t < 0.42:
+			p = source_positions[i].lerp(scatter_positions[i], _ease(t / 0.42))
 		else:
-			p = scatter_positions[i].lerp(target_positions[i], _ease((morph_progress - 0.5) * 2.0))
-		var scale_factor := 0.72 if current_form == 3 else 1.0
+			p = scatter_positions[i].lerp(target_positions[i], _ease((t - 0.42) / 0.58))
+		var scale_factor := 0.68 if current_form == 3 else 1.0
+		if current_form == 0:
+			scale_factor = maxf(0.001, 1.0 - t)
 		var transform := Transform3D(Basis().scaled(Vector3.ONE * scale_factor), p)
 		mm.set_instance_transform(i, transform)
+
+func _apply_form_collision() -> void:
+	if not is_instance_valid(collision_node):
+		return
+	match current_form:
+		0:
+			collision_node.shape = collision_shape_humanoid
+			collision_node.position = Vector3(0, 1.0, 0)
+		1:
+			var box := BoxShape3D.new()
+			box.size = Vector3(1.35, 1.35, 1.35)
+			collision_node.shape = box
+			collision_node.position = Vector3(0, 0.72, 0)
+		2:
+			var sphere := SphereShape3D.new()
+			sphere.radius = 0.82
+			collision_node.shape = sphere
+			collision_node.position = Vector3(0, 0.82, 0)
+		3:
+			var puddle := BoxShape3D.new()
+			puddle.size = Vector3(1.5, 0.24, 1.5)
+			collision_node.shape = puddle
+			collision_node.position = Vector3(0, 0.16, 0)
 
 func _ease(t: float) -> float:
 	return t * t * (3.0 - 2.0 * t)
@@ -101,6 +136,7 @@ func _build_form_shapes() -> void:
 		voxel_positions.append(_form_position(i, 0))
 		target_positions.append(_form_position(i, 0))
 		scatter_positions.append(Vector3.ZERO)
+		source_positions.append(_form_position(i, 0))
 	_update_voxel_transforms()
 
 func _form_position(index: int, form: int) -> Vector3:
@@ -179,13 +215,14 @@ func _add_character_model() -> void:
 	add_child(face)
 	character_parts.append(face)
 
-	var collision := CollisionShape3D.new()
+	collision_node = CollisionShape3D.new()
 	var shape := CapsuleShape3D.new()
 	shape.radius = 0.42
 	shape.height = 1.9
-	collision.shape = shape
-	collision.position.y = 1.0
-	add_child(collision)
+	collision_shape_humanoid = shape
+	collision_node.shape = shape
+	collision_node.position.y = 1.0
+	add_child(collision_node)
 
 func _add_camera() -> void:
 	camera_pivot = Node3D.new()

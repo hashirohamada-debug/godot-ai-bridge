@@ -1,8 +1,32 @@
 {
   "version": 1,
   "files": [
-    { "path": "scripts/player.gd" },
-    { "path": "scripts/world.gd" },
-    { "path": "scenes/world.tscn" }
+    {
+      "path": "scripts/player.gd"
+    },
+    {
+      "path": "scripts/world.gd"
+    },
+    {
+      "path": "scenes/world.tscn"
+    },
+    {
+      "path": "addons/touch_controls_pro/VirtualJoystick.gd"
+    },
+    {
+      "path": "addons/touch_controls_pro/TouchActionButton.gd"
+    },
+    {
+      "path": "addons/touch_controls_pro/touch_controls_pro.gd"
+    },
+    {
+      "path": "addons/touch_controls_pro/plugin.cfg"
+    },
+    {
+      "path": "addons/touch_controls_pro/README.md"
+    },
+    {
+      "path": "addons/touch_controls_pro/LICENSE"
+    }
   ]
 }

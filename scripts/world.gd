@@ -27,31 +27,50 @@ func _setup_environment() -> void:
 	env.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
 	var sky_material := ProceduralSkyMaterial.new()
-	sky_material.sky_top_color = Color(0.18, 0.42, 0.72)
-	sky_material.sky_horizon_color = Color(0.72, 0.84, 0.95)
+	sky_material.sky_top_color = Color(0.055, 0.12, 0.22)
+	sky_material.sky_horizon_color = Color(0.42, 0.58, 0.66)
+	sky_material.ground_bottom_color = Color(0.035, 0.055, 0.06)
+	sky_material.ground_horizon_color = Color(0.20, 0.28, 0.27)
+	sky_material.sun_angle_max = 18.0
 	sky.sky_material = sky_material
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.72, 0.78, 0.88)
-	env.ambient_light_energy = 0.8
+	env.ambient_light_color = Color(0.48, 0.61, 0.68)
+	env.ambient_light_energy = 0.72
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_exposure = 1.08
+	env.fog_enabled = true
+	env.fog_light_color = Color(0.40, 0.55, 0.58)
+	env.fog_density = 0.004
+	env.glow_enabled = true
+	env.glow_intensity = 0.28
+	env.glow_strength = 0.72
 	environment.environment = env
 	add_child(environment)
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-48, -30, 0)
-	sun.light_energy = 1.25
+	sun.rotation_degrees = Vector3(-42, -28, 0)
+	sun.light_energy = 1.35
+	sun.shadow_enabled = true
 	add_child(sun)
 
 func _create_ground() -> void:
 	var ground := MeshInstance3D.new()
 	var mesh := PlaneMesh.new()
 	mesh.size = Vector2(180, 180)
+	mesh.subdivide_width = 48
+	mesh.subdivide_depth = 48
 	ground.mesh = mesh
 	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(0.24, 0.48, 0.20)
-	material.roughness = 1.0
+	material.albedo_color = Color(0.19, 0.31, 0.19)
+	material.roughness = 0.96
+	material.metallic = 0.02
+	material.detail_enabled = true
+	material.detail_albedo = _make_ground_detail()
+	material.detail_uv1_scale = Vector3(22, 22, 1)
 	ground.material_override = material
 	ground.position.y = -0.08
 	add_child(ground)
+	_create_ground_scatter()
 	var floor_body := StaticBody3D.new()
 	var collision := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
@@ -61,46 +80,120 @@ func _create_ground() -> void:
 	floor_body.add_child(collision)
 	add_child(floor_body)
 
+func _make_ground_detail() -> Texture2D:
+	var image := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	for y in range(64):
+		for x in range(64):
+			var n := float((x * 37 + y * 19 + x * y * 3) % 31) / 31.0
+			var shade := 0.72 + n * 0.28
+			image.set_pixel(x, y, Color(shade, shade, shade, 1.0))
+	var texture := ImageTexture.create_from_image(image)
+	return texture
+
+func _create_ground_scatter() -> void:
+	var rock_material := StandardMaterial3D.new()
+	rock_material.albedo_color = Color(0.20, 0.24, 0.22)
+	rock_material.roughness = 1.0
+	var grass_material := StandardMaterial3D.new()
+	grass_material.albedo_color = Color(0.10, 0.25, 0.12)
+	grass_material.roughness = 0.95
+	for i in range(95):
+		var x := float((i * 23) % 83) - 41.0
+		var z := float((i * 31) % 83) - 41.0
+		if Vector2(x - 12.0, z - 9.0).length() < 13.0 or Vector2(x, z).length() < 5.0:
+			continue
+		var prop := MeshInstance3D.new()
+		if i % 3 == 0:
+			var rock := SphereMesh.new()
+			rock.radius = 0.22 + float(i % 4) * 0.07
+			rock.height = rock.radius * 1.35
+			prop.mesh = rock
+			prop.material_override = rock_material
+			prop.position = Vector3(x, rock.radius * 0.55, z)
+			prop.scale = Vector3(1.25, 0.75, 0.9)
+			prop.name = "Pedra_%02d" % i
+		else:
+			var tuft := PrismMesh.new()
+			tuft.size = Vector3(0.16, 0.55 + float(i % 4) * 0.08, 0.16)
+			prop.mesh = tuft
+			prop.material_override = grass_material
+			prop.position = Vector3(x, 0.25, z)
+			prop.rotation.y = float(i) * 0.73
+			prop.name = "Vegetacao_%02d" % i
+		add_child(prop)
+
 func _create_water() -> void:
 	var water := MeshInstance3D.new()
 	var mesh := PlaneMesh.new()
 	mesh.size = Vector2(22, 16)
+	mesh.subdivide_width = 24
+	mesh.subdivide_depth = 18
 	water.mesh = mesh
 	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(0.08, 0.48, 0.72, 0.82)
+	material.albedo_color = Color(0.025, 0.30, 0.43, 0.9)
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.roughness = 0.18
+	material.metallic = 0.24
+	material.roughness = 0.12
+	material.clearcoat_enabled = true
+	material.clearcoat = 0.72
+	material.emission_enabled = true
+	material.emission = Color(0.01, 0.08, 0.12)
 	water.material_override = material
-	water.position = Vector3(12, 0.03, 9)
+	water.position = Vector3(12, 0.035, 9)
 	add_child(water)
+	var shore := MeshInstance3D.new()
+	var shore_mesh := TorusMesh.new()
+	shore_mesh.inner_radius = 10.4
+	shore_mesh.outer_radius = 11.0
+	shore.mesh = shore_mesh
+	shore.scale = Vector3(1.0, 0.12, 0.72)
+	shore.position = Vector3(12, 0.02, 9)
+	var shore_material := StandardMaterial3D.new()
+	shore_material.albedo_color = Color(0.38, 0.36, 0.25)
+	shore_material.roughness = 1.0
+	shore.material_override = shore_material
+	add_child(shore)
 
 func _create_trees() -> void:
-	for i in range(22):
+	for i in range(30):
 		var x := float((i * 17) % 75) - 37.0
 		var z := float((i * 29) % 75) - 37.0
 		if Vector2(x - 12.0, z - 9.0).length() < 15.0:
 			continue
+		var tree := Node3D.new()
+		tree.name = "Árvore_%02d" % i
+		tree.position = Vector3(x, 0, z)
+		add_child(tree)
 		var trunk := MeshInstance3D.new()
+		trunk.name = "Tronco"
 		var trunk_mesh := CylinderMesh.new()
-		trunk_mesh.top_radius = 0.22
-		trunk_mesh.bottom_radius = 0.34
-		trunk_mesh.height = 2.2
+		trunk_mesh.top_radius = 0.20
+		trunk_mesh.bottom_radius = 0.36
+		trunk_mesh.height = 2.7
 		trunk.mesh = trunk_mesh
-		trunk.position = Vector3(x, 1.1, z)
+		trunk.position.y = 1.35
 		var bark := StandardMaterial3D.new()
-		bark.albedo_color = Color(0.30, 0.16, 0.08)
+		bark.albedo_color = Color(0.19, 0.105, 0.065)
+		bark.roughness = 0.94
 		trunk.material_override = bark
-		add_child(trunk)
-		var leaves := MeshInstance3D.new()
-		var leaves_mesh := SphereMesh.new()
-		leaves_mesh.radius = 1.35
-		leaves_mesh.height = 2.4
-		leaves.mesh = leaves_mesh
-		leaves.position = Vector3(x, 2.9, z)
+		tree.add_child(trunk)
 		var leaf_material := StandardMaterial3D.new()
-		leaf_material.albedo_color = Color(0.12, 0.38 + float(i % 3) * 0.04, 0.13)
-		leaves.material_override = leaf_material
-		add_child(leaves)
+		leaf_material.albedo_color = Color(0.055, 0.22 + float(i % 4) * 0.035, 0.12)
+		leaf_material.roughness = 0.88
+		for cluster in range(5):
+			var leaves := MeshInstance3D.new()
+			leaves.name = "Copa_%d" % cluster
+			var leaves_mesh := SphereMesh.new()
+			leaves_mesh.radius = 0.92 if cluster == 0 else 0.68
+			leaves_mesh.height = 1.5 if cluster == 0 else 1.1
+			leaves.mesh = leaves_mesh
+			var angle := float(cluster) * TAU / 4.0
+			if cluster == 0:
+				leaves.position = Vector3(0, 3.15, 0)
+			else:
+				leaves.position = Vector3(cos(angle) * 0.62, 2.75 + float(cluster % 2) * 0.24, sin(angle) * 0.62)
+			leaves.material_override = leaf_material
+			tree.add_child(leaves)
 
 func _create_animals() -> void:
 	for i in range(5):
@@ -262,11 +355,12 @@ func _input(event: InputEvent) -> void:
 	var screen_size := get_viewport().get_visible_rect().size
 	if event is InputEventScreenTouch:
 		if event.pressed:
+			# Zona inferior direita fica reservada aos botões; não gira a câmera ao tocar neles.
+			var on_action_area := event.position.x > screen_size.x * 0.58 and event.position.y > screen_size.y * 0.70
 			if event.position.x < screen_size.x * 0.48 and event.position.y > screen_size.y * 0.48 and joystick_finger == -1:
 				joystick_finger = event.index
-				joystick_origin = joystick_base.position + joystick_base.size * 0.5
 				_update_joystick(event.position)
-			elif event.position.x >= screen_size.x * 0.48 and camera_finger == -1:
+			elif event.position.x >= screen_size.x * 0.48 and not on_action_area and camera_finger == -1:
 				camera_finger = event.index
 				camera_last_position = event.position
 		else:
@@ -301,6 +395,7 @@ func _update_joystick(screen_position: Vector2) -> void:
 		offset = offset.normalized() * radius
 	joystick_knob.position = joystick_base.size * 0.5 - joystick_knob.size * 0.5 + offset
 	var strength := offset / radius
+	# Eixo vertical positivo na tela significa puxar para baixo = andar para trás.
 	_set_move_action("move_right", maxf(strength.x, 0.0))
 	_set_move_action("move_left", maxf(-strength.x, 0.0))
 	_set_move_action("move_back", maxf(strength.y, 0.0))

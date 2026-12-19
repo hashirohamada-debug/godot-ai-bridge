@@ -131,62 +131,67 @@ func _build_camera() -> void:
 
 func _build_character() -> void:
 	body_visual = Node3D.new()
-	body_visual.name = "SymbioteAlien"
+	body_visual.name = "VENOMOID_SYMBIOTE"
 	add_child(body_visual)
 
-	fur_material = _make_material(Color("#11151b"))
-	accent_material = _make_material(Color("#a8c7d8"))
-	dark_material = _make_material(Color("#05070b"))
-	light_material = _make_material(Color("#d8edf4"))
-	eye_material = _make_material(Color("#f5fbff"))
+	fur_material = _make_material(Color("#090d13"))
+	accent_material = _make_material(Color("#b8f4ed"))
+	dark_material = _make_material(Color("#020408"))
+	light_material = _make_material(Color("#d8fff9"))
+	eye_material = _make_material(Color("#f5ffff"))
 
-	# Alienígena orgânico: volumes contínuos, cabeça grande e tronco em formato de gota.
-	torso = _add_sphere(body_visual, Vector3(0, 0.98, 0.015), Vector3(0.62, 0.76, 0.43), fur_material)
-	_add_sphere(body_visual, Vector3(0, 1.78, -0.015), Vector3(0.49, 0.52, 0.42), fur_material)
-	_add_sphere(body_visual, Vector3(0, 1.43, -0.29), Vector3(0.43, 0.36, 0.25), fur_material)
+	# Silhueta de simbionte: tronco em gota, cabeça fundida e superfície orgânica.
+	torso = _add_sphere(body_visual, Vector3(0.0, 1.02, 0.02), Vector3(0.66, 0.83, 0.48), fur_material)
+	var chest := _add_sphere(body_visual, Vector3(0.0, 1.20, -0.20), Vector3(0.54, 0.53, 0.34), fur_material)
+	var skull := _add_sphere(body_visual, Vector3(0.0, 1.91, -0.015), Vector3(0.56, 0.58, 0.48), fur_material)
+	var jaw := _add_sphere(body_visual, Vector3(0.0, 1.62, -0.30), Vector3(0.43, 0.29, 0.30), fur_material)
 
-	# Olhos brancos grandes e inclinados, sem pupilas humanas.
+	# Olhos brancos alongados e inclinados, sem pupilas humanas.
 	for side in [-1.0, 1.0]:
-		var eye_shadow := _add_sphere(body_visual, Vector3(side * 0.205, 1.91, -0.342), Vector3(0.245, 0.145, 0.055), dark_material)
-		eye_shadow.rotation.z = side * -0.32
-		var eye := _add_sphere(body_visual, Vector3(side * 0.205, 1.91, -0.405), Vector3(0.205, 0.105, 0.075), eye_material)
-		eye.rotation.z = side * -0.32
+		var socket := _add_sphere(body_visual, Vector3(side * 0.235, 1.99, -0.405), Vector3(0.255, 0.145, 0.075), dark_material)
+		socket.rotation.z = side * -0.30
+		var eye := _add_sphere(body_visual, Vector3(side * 0.235, 2.005, -0.465), Vector3(0.215, 0.095, 0.065), eye_material)
+		eye.rotation.z = side * -0.30
 
-	# Boca escura larga, com pequenos dentes orgânicos.
-	_add_sphere(body_visual, Vector3(0, 1.57, -0.435), Vector3(0.30, 0.105, 0.055), dark_material)
+	# Boca negra larga com dentes pequenos e irregulares.
+	_add_sphere(body_visual, Vector3(0.0, 1.65, -0.565), Vector3(0.31, 0.095, 0.045), dark_material)
+	for i in range(5):
+		var tooth := MeshInstance3D.new()
+		var tooth_mesh := ConeMesh.new()
+		tooth_mesh.radius = 0.045
+		tooth_mesh.height = 0.105
+		tooth.mesh = tooth_mesh
+		tooth.position = Vector3(-0.22 + float(i) * 0.11, 1.69, -0.60)
+		tooth.rotation.x = PI
+		tooth.material_override = eye_material
+		body_visual.add_child(tooth)
+
+	# Braços longos e moles; mãos fundidas em garras arredondadas.
+	left_arm = _add_capsule(body_visual, Vector3(-0.70, 1.02, 0.0), 0.22, 1.18, fur_material)
+	right_arm = _add_capsule(body_visual, Vector3(0.70, 1.02, 0.0), 0.22, 1.18, fur_material)
+	_add_sphere(body_visual, Vector3(-0.72, 0.40, -0.08), Vector3(0.24, 0.22, 0.23), fur_material)
+	_add_sphere(body_visual, Vector3(0.72, 0.40, -0.08), Vector3(0.24, 0.22, 0.23), fur_material)
+	left_leg = _add_capsule(body_visual, Vector3(-0.24, 0.30, 0.02), 0.20, 0.70, fur_material)
+	right_leg = _add_capsule(body_visual, Vector3(0.24, 0.30, 0.02), 0.20, 0.70, fur_material)
+	_add_sphere(body_visual, Vector3(-0.25, 0.08, -0.12), Vector3(0.25, 0.13, 0.34), dark_material)
+	_add_sphere(body_visual, Vector3(0.25, 0.08, -0.12), Vector3(0.25, 0.13, 0.34), dark_material)
+
+	# Tentáculos dorsais assimétricos dão a sensação de corpo viscoso vivo.
+	for i in range(6):
+		var side := -1.0 if i % 2 == 0 else 1.0
+		var row := float(i / 2)
+		var tentacle := _add_capsule(body_visual, Vector3(side * (0.38 + row * 0.07), 1.48 - row * 0.30, 0.36), 0.085 - row * 0.012, 0.62 - row * 0.06, fur_material)
+		tentacle.rotation.z = side * (0.65 + row * 0.18)
+		tentacle.rotation.x = -0.35
+		_add_sphere(body_visual, Vector3(side * (0.65 + row * 0.08), 1.72 - row * 0.31, 0.43), Vector3(0.105, 0.12, 0.12), accent_material)
+
+	# Filetes brilhantes discretos percorrem o peito e os ombros.
 	for side in [-1.0, 1.0]:
-		var fang := MeshInstance3D.new()
-		var fang_mesh := CylinderMesh.new()
-		fang_mesh.top_radius = 0.008
-		fang_mesh.bottom_radius = 0.045
-		fang_mesh.height = 0.13
-		fang.mesh = fang_mesh
-		fang.position = Vector3(side * 0.17, 1.59, -0.49)
-		fang.rotation.z = PI
-		fang.material_override = eye_material
-		body_visual.add_child(fang)
-
-	# Braços longos e mãos largas: silhueta assimétrica de criatura caçadora.
-	left_arm = _add_capsule(body_visual, Vector3(-0.66, 1.02, 0), 0.205, 1.12, fur_material)
-	right_arm = _add_capsule(body_visual, Vector3(0.66, 1.02, 0), 0.205, 1.12, fur_material)
-	_add_sphere(body_visual, Vector3(-0.68, 0.43, -0.045), Vector3(0.22, 0.23, 0.19), fur_material)
-	_add_sphere(body_visual, Vector3(0.68, 0.43, -0.045), Vector3(0.22, 0.23, 0.19), fur_material)
-	left_leg = _add_capsule(body_visual, Vector3(-0.235, 0.31, 0.015), 0.205, 0.72, fur_material)
-	right_leg = _add_capsule(body_visual, Vector3(0.235, 0.31, 0.015), 0.205, 0.72, fur_material)
-	_add_sphere(body_visual, Vector3(-0.24, 0.075, -0.13), Vector3(0.25, 0.13, 0.35), dark_material)
-	_add_sphere(body_visual, Vector3(0.24, 0.075, -0.13), Vector3(0.25, 0.13, 0.35), dark_material)
-
-	# Protuberâncias fluidas nas costas, como tentáculos curtos do simbionte.
-	for side in [-1.0, 1.0]:
-		_add_capsule(body_visual, Vector3(side * 0.43, 1.43, 0.32), 0.105, 0.62, fur_material).rotation.z = side * -0.8
-		_add_sphere(body_visual, Vector3(side * 0.70, 1.68, 0.38), Vector3(0.12, 0.14, 0.13), accent_material)
-		_add_capsule(body_visual, Vector3(side * 0.28, 0.82, 0.38), 0.075, 0.46, fur_material).rotation.z = side * 0.9
-
-	# Pequenas garras arredondadas nas mãos.
-	for side in [-1.0, 1.0]:
+		var vein := _add_capsule(body_visual, Vector3(side * 0.43, 1.32, -0.39), 0.035, 0.52, accent_material)
+		vein.rotation.z = side * -0.42
 		for finger in range(3):
-			var claw := _add_sphere(body_visual, Vector3(side * (0.56 + finger * 0.10), 0.30 - absf(finger - 1) * 0.035, -0.16), Vector3(0.055, 0.13, 0.065), accent_material)
-			claw.rotation.z = side * -0.22
+			var claw := _add_sphere(body_visual, Vector3(side * (0.62 + float(finger) * 0.10), 0.28 - absf(float(finger) - 1.0) * 0.035, -0.20), Vector3(0.055, 0.14, 0.065), accent_material)
+			claw.rotation.z = side * -0.24
 
 	_create_skin_accessories()
 

@@ -139,7 +139,7 @@ func set_growth_level(level: int) -> void:
 	if is_instance_valid(camera_pivot):
 		var arm := camera_pivot.get_child(0) as SpringArm3D
 		if arm != null:
-			arm.spring_length = 11.0 + float(growth_level - 1) * 0.55
+			arm.spring_length = 17.0 + float(growth_level - 1) * 0.55
 
 func cycle_skin() -> void:
 	skin_index = (skin_index + 1) % skin_names.size()

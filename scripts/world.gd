@@ -9,7 +9,7 @@ var joystick_origin := Vector2.ZERO
 var camera_last_position := Vector2.ZERO
 var joystick_base: Panel
 var joystick_knob: Panel
-var camera_sensitivity := 0.006
+var camera_sensitivity := 0.0042
 
 func _ready() -> void:
 	_setup_environment()
@@ -20,6 +20,7 @@ func _ready() -> void:
 	_create_car()
 	_create_player()
 	_create_mobile_controls()
+	_apply_cartoon_style()
 
 func _setup_environment() -> void:
 	var environment := WorldEnvironment.new()
@@ -35,10 +36,10 @@ func _setup_environment() -> void:
 	sky.sky_material = sky_material
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.48, 0.61, 0.68)
-	env.ambient_light_energy = 0.72
+	env.ambient_light_color = Color(0.72, 0.78, 0.88)
+	env.ambient_light_energy = 0.9
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 1.08
+	env.tonemap_exposure = 1.18
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.40, 0.55, 0.58)
 	env.fog_density = 0.004
@@ -49,9 +50,31 @@ func _setup_environment() -> void:
 	add_child(environment)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-42, -28, 0)
-	sun.light_energy = 1.35
+	sun.light_energy = 1.65
 	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	add_child(sun)
+
+func _apply_cartoon_style() -> void:
+	# Mantém a cena 3D e a mecânica de voxels, mas aplica iluminação toon
+	# e cores chapadas para dar uma leitura visual de cartoon.
+	var nodes: Array[Node] = []
+	_collect_visual_nodes(self, nodes)
+	for node in nodes:
+		if node is GeometryInstance3D:
+			var visual := node as GeometryInstance3D
+			var material := visual.material_override as StandardMaterial3D
+			if material != null:
+				material.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+				material.specular_mode = BaseMaterial3D.SPECULAR_TOON
+				material.roughness = 1.0
+				material.metallic = 0.0
+				material.disable_receive_shadows = false
+
+func _collect_visual_nodes(node: Node, output: Array[Node]) -> void:
+	for child in node.get_children():
+		output.append(child)
+		_collect_visual_nodes(child, output)
 
 func _create_ground() -> void:
 	var ground := MeshInstance3D.new()
@@ -284,8 +307,8 @@ func _create_mobile_controls() -> void:
 	joystick_base = Panel.new()
 	joystick_base.name = "MovementJoystick"
 	joystick_base.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	joystick_base.size = Vector2(132, 132)
-	joystick_base.position = Vector2(28, -160)
+	joystick_base.size = Vector2(150, 150)
+	joystick_base.position = Vector2(24, -174)
 	joystick_base.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var base_style := StyleBoxFlat.new()
 	base_style.bg_color = Color(0.04, 0.05, 0.07, 0.42)
@@ -302,7 +325,7 @@ func _create_mobile_controls() -> void:
 	layer.add_child(joystick_base)
 
 	joystick_knob = Panel.new()
-	joystick_knob.size = Vector2(56, 56)
+	joystick_knob.size = Vector2(62, 62)
 	joystick_knob.position = Vector2(38, 38)
 	joystick_knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var knob_style := StyleBoxFlat.new()
@@ -399,12 +422,18 @@ func _update_joystick(screen_position: Vector2) -> void:
 		return
 	var center := joystick_base.global_position + joystick_base.size * 0.5
 	var offset := screen_position - center
-	var radius := 48.0
+	var radius := 58.0
 	if offset.length() > radius:
 		offset = offset.normalized() * radius
 	joystick_knob.position = joystick_base.size * 0.5 - joystick_knob.size * 0.5 + offset
 	var strength := offset / radius
-	# Eixo vertical positivo na tela significa puxar para baixo = andar para trás.
+	# Zona morta pequena evita passos involuntários; a curva mantém precisão perto do centro.
+	var magnitude := strength.length()
+	if magnitude < 0.13:
+		strength = Vector2.ZERO
+	else:
+		var curved_magnitude := pow(inverse_lerp(0.13, 1.0, minf(magnitude, 1.0)), 1.25)
+		strength = strength.normalized() * curved_magnitude
 	_set_move_action("move_right", maxf(strength.x, 0.0))
 	_set_move_action("move_left", maxf(-strength.x, 0.0))
 	_set_move_action("move_back", maxf(strength.y, 0.0))

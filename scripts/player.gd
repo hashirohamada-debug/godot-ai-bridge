@@ -1,40 +1,48 @@
 extends CharacterBody3D
-## Controlador Android inspirado na locomoção arcade de Gorilla Tag.
-## Dois analógicos: esquerdo move, direito olha. Física com aceleração, inércia e salto.
+## Personagem original em terceira pessoa. Movimento fluido com aceleração/inércia,
+## câmera orbital móvel e metamorfose preservada como mecânica central.
 
-const MOVE_SPEED := 8.2
-const SPRINT_SPEED := 11.5
-const GROUND_ACCEL := 24.0
-const AIR_ACCEL := 8.0
-const GROUND_FRICTION := 13.0
-const AIR_FRICTION := 1.2
-const JUMP_VELOCITY := 7.0
+const MOVE_SPEED := 7.4
+const SPRINT_SPEED := 12.0
+const GROUND_ACCEL := 25.0
+const AIR_ACCEL := 8.5
+const GROUND_FRICTION := 15.0
+const AIR_FRICTION := 1.0
+const JUMP_VELOCITY := 7.2
 const GRAVITY := 19.0
 const LOOK_SENSITIVITY := 0.0028
+const CAMERA_DISTANCE := 5.4
 
 var camera_pivot: Node3D
 var camera: Camera3D
 var body_visual: Node3D
+var torso: MeshInstance3D
+var head: MeshInstance3D
 var left_arm: MeshInstance3D
 var right_arm: MeshInstance3D
-var left_hand: MeshInstance3D
-var right_hand: MeshInstance3D
+var left_leg: MeshInstance3D
+var right_leg: MeshInstance3D
 var animation_time := 0.0
 var locomotion_blend := 0.0
 var was_on_floor := false
 var landing_bounce := 0.0
 var yaw := 0.0
-var pitch := -0.10
+var pitch := -0.16
 var growth_level := 1
 var skin_index := 0
-var skin_names := ["GORILA", "MUSGO", "GELO", "LAVA", "ROXO", "DOURADO"]
-var form_names := ["GORILA", "GORILA", "GORILA", "GORILA", "GORILA", "GORILA"]
+var skin_names := ["ÂMBAR", "MUSGO", "GELO", "LAVA", "VIOLETA", "DOURADO"]
+var form_names := ["BASE", "TITÃ", "ÁGIL", "CRISTAL", "ENERGIA"]
 var current_form := 0
 var form_label: Label
 var morphing := false
 var dissolved := false
+var dissolve_amount := 0.0
 var custom_object_active := false
 var custom_object_name := ""
+var base_scale := Vector3.ONE
+var morph_scale := Vector3.ONE
+var fur_material: StandardMaterial3D
+var accent_material: StandardMaterial3D
 
 func _ready() -> void:
 	floor_snap_length = 0.28
@@ -43,8 +51,7 @@ func _ready() -> void:
 	motion_mode = CharacterBody3D.MOTION_MODE_GROUNDED
 	_build_collision()
 	_build_camera()
-	_build_gorilla_arms()
-	_build_body()
+	_build_character()
 	_apply_skin_palette()
 
 func _physics_process(delta: float) -> void:
@@ -77,125 +84,127 @@ func _physics_process(delta: float) -> void:
 		velocity.y = -0.35
 	move_and_slide()
 	if is_on_floor() and not was_on_floor:
-		landing_bounce = 0.22
+		landing_bounce = 0.24
 	was_on_floor = is_on_floor()
 	landing_bounce = maxf(0.0, landing_bounce - delta)
-	_update_arm_animation(delta, input_vector)
+	_animate_character(delta, input_vector)
 
 func _process(delta: float) -> void:
 	animation_time += delta
+	if is_instance_valid(camera_pivot):
+		camera_pivot.position = camera_pivot.position.lerp(Vector3(0.0, 1.15, 0.0), minf(delta * 8.0, 1.0))
+	if is_instance_valid(body_visual):
+		var target_alpha := 0.22 if dissolved else 1.0
+		dissolve_amount = move_toward(dissolve_amount, target_alpha, delta * 2.8)
+		_set_character_alpha(dissolve_amount)
 
 func _build_collision() -> void:
 	var capsule := CapsuleShape3D.new()
-	capsule.radius = 0.34
-	capsule.height = 1.72
+	capsule.radius = 0.38
+	capsule.height = 1.78
 	var collision := CollisionShape3D.new()
 	collision.shape = capsule
-	collision.position.y = 0.88
+	collision.position.y = 0.91
 	add_child(collision)
 
 func _build_camera() -> void:
 	camera_pivot = Node3D.new()
-	camera_pivot.name = "FirstPersonCameraRig"
-	camera_pivot.position = Vector3(0.0, 1.52, 0.0)
+	camera_pivot.name = "ThirdPersonCameraRig"
+	camera_pivot.position = Vector3(0.0, 1.15, 0.0)
 	camera_pivot.rotation = Vector3(pitch, yaw, 0.0)
 	add_child(camera_pivot)
 	camera = Camera3D.new()
+	camera.name = "ThirdPersonCamera"
+	camera.position = Vector3(0.0, 1.75, CAMERA_DISTANCE)
+	camera.rotation.x = -0.20
 	camera.current = true
-	camera.fov = 82.0
-	camera.near = 0.06
-	camera.far = 260.0
+	camera.fov = 74.0
+	camera.near = 0.08
+	camera.far = 320.0
 	camera_pivot.add_child(camera)
 
-func _build_gorilla_arms() -> void:
-	var arm_mesh := CapsuleMesh.new()
-	arm_mesh.radius = 0.105
-	arm_mesh.height = 0.82
-	var hand_mesh := SphereMesh.new()
-	hand_mesh.radius = 0.16
-	hand_mesh.height = 0.25
-	var arm_material := _make_material(Color(0.30, 0.20, 0.14))
-	var hand_material := _make_material(Color(0.40, 0.29, 0.21))
-	left_arm = MeshInstance3D.new()
-	left_arm.mesh = arm_mesh
-	left_arm.material_override = arm_material
-	left_arm.position = Vector3(-0.34, -0.35, -0.48)
-	left_arm.rotation.z = deg_to_rad(22.0)
-	camera_pivot.add_child(left_arm)
-	right_arm = MeshInstance3D.new()
-	right_arm.mesh = arm_mesh
-	right_arm.material_override = arm_material
-	right_arm.position = Vector3(0.34, -0.35, -0.48)
-	right_arm.rotation.z = deg_to_rad(-22.0)
-	camera_pivot.add_child(right_arm)
-	left_hand = MeshInstance3D.new()
-	left_hand.mesh = hand_mesh
-	left_hand.material_override = hand_material
-	left_hand.position = Vector3(-0.47, -0.63, -0.72)
-	camera_pivot.add_child(left_hand)
-	right_hand = MeshInstance3D.new()
-	right_hand.mesh = hand_mesh
-	right_hand.material_override = hand_material
-	right_hand.position = Vector3(0.47, -0.63, -0.72)
-	camera_pivot.add_child(right_hand)
-
-func _build_body() -> void:
+func _build_character() -> void:
 	body_visual = Node3D.new()
-	body_visual.name = "GorillaAvatar"
+	body_visual.name = "OriginalMorphCharacter"
 	add_child(body_visual)
-	var fur := _make_material(Color(0.30, 0.20, 0.14))
-	var dark := _make_material(Color(0.12, 0.075, 0.055))
-	var belly := _make_material(Color(0.52, 0.39, 0.29))
-	_add_sphere(body_visual, Vector3(0, 0.88, 0), Vector3(0.57, 0.67, 0.43), fur)
-	_add_sphere(body_visual, Vector3(0, 1.72, -0.02), Vector3(0.39, 0.39, 0.36), fur)
-	_add_sphere(body_visual, Vector3(0, 1.62, -0.34), Vector3(0.28, 0.19, 0.10), belly)
-	_add_sphere(body_visual, Vector3(-0.15, 1.78, -0.34), Vector3(0.055, 0.06, 0.035), dark)
-	_add_sphere(body_visual, Vector3(0.15, 1.78, -0.34), Vector3(0.055, 0.06, 0.035), dark)
-	# O corpo fica atrás da câmera em primeira pessoa; mãos e braços permanecem visíveis.
-	body_visual.visible = false
+	fur_material = _make_material(Color(0.30, 0.20, 0.14))
+	accent_material = _make_material(Color(0.92, 0.55, 0.20))
+	var dark := _make_material(Color(0.055, 0.045, 0.06))
+	var cream := _make_material(Color(0.82, 0.70, 0.54))
+	torso = _add_sphere(body_visual, Vector3(0, 0.91, 0), Vector3(0.52, 0.66, 0.38), fur_material)
+	_add_sphere(body_visual, Vector3(0, 1.82, -0.02), Vector3(0.39, 0.42, 0.36), fur_material)
+	_add_sphere(body_visual, Vector3(0, 1.70, -0.32), Vector3(0.25, 0.16, 0.075), cream)
+	_add_sphere(body_visual, Vector3(-0.145, 1.91, -0.335), Vector3(0.075, 0.09, 0.045), dark)
+	_add_sphere(body_visual, Vector3(0.145, 1.91, -0.335), Vector3(0.075, 0.09, 0.045), dark)
+	_add_sphere(body_visual, Vector3(-0.31, 2.13, -0.02), Vector3(0.13, 0.19, 0.11), accent_material)
+	_add_sphere(body_visual, Vector3(0.31, 2.13, -0.02), Vector3(0.13, 0.19, 0.11), accent_material)
+	left_arm = _add_capsule(body_visual, Vector3(-0.57, 1.02, 0), 0.16, 0.88, fur_material)
+	right_arm = _add_capsule(body_visual, Vector3(0.57, 1.02, 0), 0.16, 0.88, fur_material)
+	left_leg = _add_capsule(body_visual, Vector3(-0.22, 0.28, 0.02), 0.18, 0.62, accent_material)
+	right_leg = _add_capsule(body_visual, Vector3(0.22, 0.28, 0.02), 0.18, 0.62, accent_material)
+	_add_sphere(body_visual, Vector3(-0.22, 0.06, -0.12), Vector3(0.22, 0.12, 0.34), dark)
+	_add_sphere(body_visual, Vector3(0.22, 0.06, -0.12), Vector3(0.22, 0.12, 0.34), dark)
 
-func _add_sphere(parent: Node3D, pos: Vector3, scale_value: Vector3, material: Material) -> void:
-	var mesh_node := MeshInstance3D.new()
-	var sphere := SphereMesh.new()
-	sphere.radius = 0.5
-	sphere.height = 1.0
-	mesh_node.mesh = sphere
-	mesh_node.position = pos
-	mesh_node.scale = scale_value * 2.0
-	mesh_node.material_override = material
-	parent.add_child(mesh_node)
+func _add_sphere(parent: Node3D, pos: Vector3, size: Vector3, material: Material) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	var mesh := SphereMesh.new()
+	mesh.radius = 0.5
+	mesh.height = 1.0
+	node.mesh = mesh
+	node.position = pos
+	node.scale = size * 2.0
+	node.material_override = material
+	parent.add_child(node)
+	return node
+
+func _add_capsule(parent: Node3D, pos: Vector3, radius: float, height: float, material: Material) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	var mesh := CapsuleMesh.new()
+	mesh.radius = radius
+	mesh.height = height
+	node.mesh = mesh
+	node.position = pos
+	node.material_override = material
+	parent.add_child(node)
+	return node
 
 func _make_material(color: Color) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
 	material.albedo_color = color
-	material.roughness = 0.96
-	material.metallic = 0.0
+	material.roughness = 0.82
+	material.metallic = 0.02
 	material.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 	return material
 
-func _update_arm_animation(delta: float, input_vector: Vector2) -> void:
+func _animate_character(delta: float, input_vector: Vector2) -> void:
 	var speed := Vector2(velocity.x, velocity.z).length()
-	var target_blend := clampf(speed / MOVE_SPEED, 0.0, 1.0)
-	locomotion_blend = move_toward(locomotion_blend, target_blend, delta * 5.0)
-	var phase := animation_time * (3.2 + speed * 1.1)
-	var swing := sin(phase) * 0.16 * locomotion_blend
+	var target_blend := clampf(speed / SPRINT_SPEED, 0.0, 1.0)
+	locomotion_blend = move_toward(locomotion_blend, target_blend, delta * 5.5)
+	if speed > 0.25:
+		var move_dir := Vector3(velocity.x, 0.0, velocity.z).normalized()
+		var target_yaw := atan2(-move_dir.x, -move_dir.z)
+		body_visual.rotation.y = lerp_angle(body_visual.rotation.y, target_yaw, minf(delta * 10.0, 1.0))
+	var phase := animation_time * (5.0 + speed * 0.75)
+	var swing := sin(phase) * 0.52 * locomotion_blend
 	var bounce := absf(cos(phase)) * 0.045 * locomotion_blend
 	if landing_bounce > 0.0:
-		bounce += landing_bounce * 0.28
-	left_arm.position.y = -0.35 + swing
-	right_arm.position.y = -0.35 - swing
-	left_hand.position.y = -0.63 + swing * 1.3 + bounce
-	right_hand.position.y = -0.63 - swing * 1.3 + bounce
-	left_arm.rotation.x = -swing * 0.8
-	right_arm.rotation.x = swing * 0.8
+		bounce += landing_bounce * 0.35
+	left_arm.rotation.x = swing
+	right_arm.rotation.x = -swing
+	left_leg.rotation.x = -swing * 0.85
+	right_leg.rotation.x = swing * 0.85
+	body_visual.position.y = bounce
+	body_visual.rotation.z = -input_vector.x * 0.07 * locomotion_blend
 
 func rotate_camera(delta_position: Vector2) -> void:
 	yaw -= delta_position.x * LOOK_SENSITIVITY
-	pitch = clampf(pitch - delta_position.y * LOOK_SENSITIVITY, deg_to_rad(-78.0), deg_to_rad(72.0))
+	pitch = clampf(pitch - delta_position.y * LOOK_SENSITIVITY, deg_to_rad(-35.0), deg_to_rad(32.0))
 	camera_pivot.rotation = Vector3(pitch, yaw, 0.0)
 
 func set_growth_level(level: int) -> void:
 	growth_level = maxi(1, level)
+	var level_scale := 1.0 + minf(float(growth_level - 1) * 0.025, 0.45)
+	body_visual.scale = morph_scale * level_scale
 
 func cycle_skin() -> void:
 	skin_index = (skin_index + 1) % skin_names.size()
@@ -203,30 +212,106 @@ func cycle_skin() -> void:
 	_set_form_label()
 
 func _apply_skin_palette() -> void:
-	var colors := [Color(0.30,0.20,0.14), Color(0.18,0.34,0.16), Color(0.48,0.72,0.82), Color(0.68,0.19,0.08), Color(0.34,0.20,0.52), Color(0.68,0.48,0.12)]
-	var fur: Color = colors[skin_index] as Color
-	for arm in [left_arm, right_arm]:
-		if is_instance_valid(arm):
-			arm.material_override = _make_material(fur)
-	for hand in [left_hand, right_hand]:
-		if is_instance_valid(hand):
-			hand.material_override = _make_material(fur.lightened(0.12))
+	var colors: Array[Color] = [
+		Color(0.30, 0.20, 0.14), Color(0.18, 0.34, 0.16),
+		Color(0.48, 0.72, 0.82), Color(0.68, 0.19, 0.08),
+		Color(0.34, 0.20, 0.52), Color(0.68, 0.48, 0.12)
+	]
+	var fur: Color = colors[skin_index]
+	if is_instance_valid(fur_material):
+		fur_material.albedo_color = fur
+	if is_instance_valid(accent_material):
+		accent_material.albedo_color = fur.lightened(0.28)
 
 func cycle_form() -> void:
-	cycle_skin()
+	current_form = (current_form + 1) % form_names.size()
+	var form_scales: Array[Vector3] = [
+		Vector3.ONE, Vector3(1.38, 1.30, 1.38), Vector3(0.78, 0.88, 0.78),
+		Vector3(1.08, 1.18, 1.08), Vector3(1.16, 1.08, 1.16)
+	]
+	morph_scale = form_scales[current_form]
+	body_visual.scale = morph_scale * (1.0 + minf(float(growth_level - 1) * 0.025, 0.45))
+	var glow_colors: Array[Color] = [Color(0.92,0.55,0.20), Color(0.38,0.82,0.42), Color(0.35,0.82,1.0), Color(0.55,0.48,1.0), Color(0.15,0.92,0.85)]
+	accent_material.albedo_color = glow_colors[current_form]
+	_set_form_label()
+	_play_morph_pulse()
 
 func transform_into_looked_at_object() -> bool:
-	return false
+	if not is_instance_valid(camera):
+		return false
+	var origin := camera.global_position
+	var endpoint := origin + (-camera.global_basis.z * 28.0)
+	var query := PhysicsRayQueryParameters3D.create(origin, endpoint)
+	query.exclude = [get_rid()]
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		cycle_form()
+		return true
+	var collider: Object = hit.get("collider")
+	if collider == null or collider == self:
+		cycle_form()
+		return true
+	custom_object_active = true
+	custom_object_name = str(collider.name)
+	var target_color := Color(0.28, 0.72, 0.88)
+	if collider is GeometryInstance3D:
+		var source_material := (collider as GeometryInstance3D).get_active_material(0)
+		if source_material is StandardMaterial3D:
+			target_color = (source_material as StandardMaterial3D).albedo_color
+	fur_material.albedo_color = target_color
+	accent_material.albedo_color = target_color.lightened(0.32)
+	var bounds_scale := Vector3.ONE
+	if collider is Node3D:
+		bounds_scale = (collider as Node3D).global_basis.get_scale()
+	morph_scale = Vector3(
+		clampf(bounds_scale.x, 0.72, 1.55),
+		clampf(bounds_scale.y, 0.72, 1.55),
+		clampf(bounds_scale.z, 0.72, 1.55)
+	)
+	body_visual.scale = morph_scale * (1.0 + minf(float(growth_level - 1) * 0.025, 0.45))
+	_play_morph_pulse()
+	_set_form_label()
+	return true
 
 func play_absorb_feedback() -> void:
-	landing_bounce = 0.16
+	landing_bounce = 0.24
+	_play_morph_pulse()
 
 func toggle_dissolve() -> void:
-	pass
+	dissolved = not dissolved
+	if dissolved:
+		morphing = true
+	else:
+		morphing = false
+	_play_morph_pulse()
+
+func _set_character_alpha(alpha: float) -> void:
+	var nodes: Array[Node] = []
+	_collect_character_nodes(body_visual, nodes)
+	for item in nodes:
+		if item is GeometryInstance3D:
+			var geometry := item as GeometryInstance3D
+			var source := geometry.material_override as StandardMaterial3D
+			if source != null:
+				source.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				source.albedo_color.a = alpha
+
+func _collect_character_nodes(root: Node, output: Array[Node]) -> void:
+	output.append(root)
+	for child in root.get_children():
+		_collect_character_nodes(child, output)
+
+func _play_morph_pulse() -> void:
+	landing_bounce = 0.32
+	if is_instance_valid(body_visual):
+		body_visual.scale *= 1.035
 
 func _set_form_label() -> void:
 	if is_instance_valid(form_label):
-		form_label.text = "GORILA  |  " + skin_names[skin_index]
+		var label_text := form_names[current_form]
+		if custom_object_active:
+			label_text = custom_object_name.to_upper()
+		form_label.text = label_text + "  |  " + skin_names[skin_index]
 
 func _smooth(t: float) -> float:
 	var x := clampf(t, 0.0, 1.0)

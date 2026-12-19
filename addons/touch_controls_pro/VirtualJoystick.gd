@@ -5,7 +5,7 @@
 # Copyright (c) 2026 Estudio Eclipse. All rights reserved.
 
 extends Control
-class_name VirtualJoystick
+class_name TCPVirtualJoystick
 
 ## VirtualJoystick
 ## Joystick virtual multi-touch altamente responsivo para juegos 2D y 3D en Godot 4.x.

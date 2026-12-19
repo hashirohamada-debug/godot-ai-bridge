@@ -283,9 +283,9 @@ func _create_mobile_controls() -> void:
 	# Analógico virtual no canto inferior esquerdo.
 	joystick_base = Panel.new()
 	joystick_base.name = "MovementJoystick"
+	joystick_base.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	joystick_base.size = Vector2(132, 132)
 	joystick_base.position = Vector2(28, -160)
-	joystick_base.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	joystick_base.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var base_style := StyleBoxFlat.new()
 	base_style.bg_color = Color(0.04, 0.05, 0.07, 0.42)
@@ -332,6 +332,15 @@ func _create_mobile_controls() -> void:
 	morph_button.add_theme_font_size_override("font_size", 14)
 	morph_button.pressed.connect(_on_morph_pressed)
 	layer.add_child(morph_button)
+
+	var skin_button := Button.new()
+	skin_button.text = "TROCAR SKIN"
+	skin_button.custom_minimum_size = Vector2(132, 42)
+	skin_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	skin_button.position = Vector2(-158, -194)
+	skin_button.add_theme_font_size_override("font_size", 12)
+	skin_button.pressed.connect(_on_skin_pressed)
+	layer.add_child(skin_button)
 
 	var dissolve_button := Button.new()
 	dissolve_button.text = "ESPALHAR BLOCOS"
@@ -421,6 +430,10 @@ func _rotate_camera(delta_position: Vector2) -> void:
 func _on_dissolve_pressed() -> void:
 	if is_instance_valid(player_ref):
 		player_ref.call("toggle_dissolve")
+
+func _on_skin_pressed() -> void:
+	if is_instance_valid(player_ref):
+		player_ref.call("cycle_skin")
 
 func _on_morph_pressed() -> void:
 	var player := get_node_or_null("Player")

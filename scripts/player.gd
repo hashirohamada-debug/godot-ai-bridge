@@ -158,7 +158,8 @@ func _build_character() -> void:
 	for i in range(5):
 		var tooth := MeshInstance3D.new()
 		var tooth_mesh := ConeMesh.new()
-		tooth_mesh.radius = 0.045
+		tooth_mesh.bottom_radius = 0.045
+		tooth_mesh.top_radius = 0.002
 		tooth_mesh.height = 0.105
 		tooth.mesh = tooth_mesh
 		tooth.position = Vector3(-0.22 + float(i) * 0.11, 1.69, -0.60)

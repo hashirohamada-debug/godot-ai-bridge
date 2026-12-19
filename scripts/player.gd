@@ -47,8 +47,8 @@ var dark_material: StandardMaterial3D
 var light_material: StandardMaterial3D
 var eye_material: StandardMaterial3D
 var skin_accessories: Array[Node3D] = []
-var skin_palette: Array[Color] = [Color("#d87936"), Color("#4f9a55"), Color("#55b9d1"), Color("#dc5544"), Color("#9061c8"), Color("#d8ae45")]
-var skin_accent_palette: Array[Color] = [Color("#ffbd67"), Color("#b8e477"), Color("#d4f8ff"), Color("#ff9a62"), Color("#e3b8ff"), Color("#fff0a1")]
+var skin_palette: Array[Color] = [Color("#11151b"), Color("#173b2d"), Color("#17384b"), Color("#4a1718"), Color("#302044"), Color("#51401a")]
+var skin_accent_palette: Array[Color] = [Color("#a8c7d8"), Color("#8fdb9c"), Color("#8cecff"), Color("#ff795f"), Color("#d5a5ff"), Color("#ffe28a")]
 
 func _ready() -> void:
 	floor_snap_length = 0.28
@@ -131,84 +131,90 @@ func _build_camera() -> void:
 
 func _build_character() -> void:
 	body_visual = Node3D.new()
-	body_visual.name = "OriginalMorphCharacter"
+	body_visual.name = "SymbioteAlien"
 	add_child(body_visual)
 
-	fur_material = _make_material(Color("#d87936"))
-	accent_material = _make_material(Color("#ffbd67"))
-	dark_material = _make_material(Color("#25212a"))
-	light_material = _make_material(Color("#f0d8b5"))
-	eye_material = _make_material(Color("#f7fbff"))
+	fur_material = _make_material(Color("#11151b"))
+	accent_material = _make_material(Color("#a8c7d8"))
+	dark_material = _make_material(Color("#05070b"))
+	light_material = _make_material(Color("#d8edf4"))
+	eye_material = _make_material(Color("#f5fbff"))
 
-	# Silhueta de criatura robusta: peito largo, braços longos e cabeça expressiva.
-	torso = _add_sphere(body_visual, Vector3(0, 0.94, 0), Vector3(0.59, 0.68, 0.43), fur_material)
-	_add_sphere(body_visual, Vector3(0, 1.84, -0.035), Vector3(0.43, 0.43, 0.39), fur_material)
-	_add_sphere(body_visual, Vector3(0, 1.43, -0.355), Vector3(0.38, 0.31, 0.105), accent_material)
-	_add_sphere(body_visual, Vector3(0, 1.67, -0.385), Vector3(0.245, 0.16, 0.09), light_material)
-	_add_sphere(body_visual, Vector3(0, 1.73, -0.465), Vector3(0.095, 0.065, 0.045), dark_material)
+	# Alienígena orgânico: volumes contínuos, cabeça grande e tronco em formato de gota.
+	torso = _add_sphere(body_visual, Vector3(0, 0.98, 0.015), Vector3(0.62, 0.76, 0.43), fur_material)
+	_add_sphere(body_visual, Vector3(0, 1.78, -0.015), Vector3(0.49, 0.52, 0.42), fur_material)
+	_add_sphere(body_visual, Vector3(0, 1.43, -0.29), Vector3(0.43, 0.36, 0.25), fur_material)
 
-	# Olhos com brilho, sobrancelhas e orelhas.
+	# Olhos brancos grandes e inclinados, sem pupilas humanas.
 	for side in [-1.0, 1.0]:
-		_add_sphere(body_visual, Vector3(side * 0.17, 1.94, -0.365), Vector3(0.105, 0.12, 0.07), eye_material)
-		_add_sphere(body_visual, Vector3(side * 0.17, 1.94, -0.428), Vector3(0.048, 0.066, 0.035), dark_material)
-		var brow := _add_box(body_visual, Vector3(side * 0.17, 2.075, -0.37), Vector3(0.22, 0.065, 0.09), dark_material)
-		brow.rotation.z = side * -0.12
-		_add_sphere(body_visual, Vector3(side * 0.43, 1.91, -0.015), Vector3(0.16, 0.21, 0.13), accent_material)
-		_add_sphere(body_visual, Vector3(side * 0.455, 1.91, -0.11), Vector3(0.075, 0.12, 0.055), dark_material)
+		var eye := _add_sphere(body_visual, Vector3(side * 0.205, 1.91, -0.374), Vector3(0.205, 0.105, 0.075), eye_material)
+		eye.rotation.z = side * -0.32
+		var eye_shadow := _add_sphere(body_visual, Vector3(side * 0.205, 1.91, -0.342), Vector3(0.245, 0.145, 0.055), dark_material)
+		eye_shadow.rotation.z = side * -0.32
+		eye.reparent(body_visual)
+		eye.position.z = -0.405
 
-	left_arm = _add_capsule(body_visual, Vector3(-0.61, 1.02, 0), 0.18, 0.96, fur_material)
-	right_arm = _add_capsule(body_visual, Vector3(0.61, 1.02, 0), 0.18, 0.96, fur_material)
-	left_leg = _add_capsule(body_visual, Vector3(-0.23, 0.29, 0.02), 0.19, 0.64, accent_material)
-	right_leg = _add_capsule(body_visual, Vector3(0.23, 0.29, 0.02), 0.19, 0.64, accent_material)
-	_add_sphere(body_visual, Vector3(-0.23, 0.07, -0.14), Vector3(0.24, 0.13, 0.35), dark_material)
-	_add_sphere(body_visual, Vector3(0.23, 0.07, -0.14), Vector3(0.24, 0.13, 0.35), dark_material)
-
-	# Ombreiras, munhequeiras e cinto dão leitura de personagem, não só bolas coloridas.
+	# Boca escura larga, com pequenos dentes orgânicos.
+	_add_sphere(body_visual, Vector3(0, 1.57, -0.435), Vector3(0.30, 0.105, 0.055), dark_material)
 	for side in [-1.0, 1.0]:
-		var shoulder := _add_sphere(body_visual, Vector3(side * 0.56, 1.48, 0), Vector3(0.25, 0.22, 0.25), accent_material)
-		shoulder.rotation.z = side * 0.25
-		var wrist := _add_torus(body_visual, Vector3(side * 0.61, 0.62, 0), 0.17, 0.045, dark_material)
-		wrist.rotation.x = PI * 0.5
-	_add_box(body_visual, Vector3(0, 0.73, -0.02), Vector3(0.78, 0.12, 0.48), dark_material)
-	_add_box(body_visual, Vector3(0, 0.73, -0.275), Vector3(0.19, 0.15, 0.045), accent_material)
+		var fang := MeshInstance3D.new()
+		var fang_mesh := CylinderMesh.new()
+		fang_mesh.top_radius = 0.008
+		fang_mesh.bottom_radius = 0.045
+		fang_mesh.height = 0.13
+		fang.mesh = fang_mesh
+		fang.position = Vector3(side * 0.17, 1.59, -0.49)
+		fang.rotation.z = PI
+		fang.material_override = eye_material
+		body_visual.add_child(fang)
 
-	# Seis acessórios exclusivos, alternados junto com a paleta.
+	# Braços longos e mãos largas: silhueta assimétrica de criatura caçadora.
+	left_arm = _add_capsule(body_visual, Vector3(-0.66, 1.02, 0), 0.205, 1.12, fur_material)
+	right_arm = _add_capsule(body_visual, Vector3(0.66, 1.02, 0), 0.205, 1.12, fur_material)
+	_add_sphere(body_visual, Vector3(-0.68, 0.43, -0.045), Vector3(0.22, 0.23, 0.19), fur_material)
+	_add_sphere(body_visual, Vector3(0.68, 0.43, -0.045), Vector3(0.22, 0.23, 0.19), fur_material)
+	left_leg = _add_capsule(body_visual, Vector3(-0.235, 0.31, 0.015), 0.205, 0.72, fur_material)
+	right_leg = _add_capsule(body_visual, Vector3(0.235, 0.31, 0.015), 0.205, 0.72, fur_material)
+	_add_sphere(body_visual, Vector3(-0.24, 0.075, -0.13), Vector3(0.25, 0.13, 0.35), dark_material)
+	_add_sphere(body_visual, Vector3(0.24, 0.075, -0.13), Vector3(0.25, 0.13, 0.35), dark_material)
+
+	# Protuberâncias fluidas nas costas, como tentáculos curtos do simbionte.
+	for side in [-1.0, 1.0]:
+		_add_capsule(body_visual, Vector3(side * 0.43, 1.43, 0.32), 0.105, 0.62, fur_material).rotation.z = side * -0.8
+		_add_sphere(body_visual, Vector3(side * 0.70, 1.68, 0.38), Vector3(0.12, 0.14, 0.13), accent_material)
+		_add_capsule(body_visual, Vector3(side * 0.28, 0.82, 0.38), 0.075, 0.46, fur_material).rotation.z = side * 0.9
+
+	# Pequenas garras arredondadas nas mãos.
+	for side in [-1.0, 1.0]:
+		for finger in range(3):
+			var claw := _add_sphere(body_visual, Vector3(side * (0.56 + finger * 0.10), 0.30 - absf(finger - 1) * 0.035, -0.16), Vector3(0.055, 0.13, 0.065), accent_material)
+			claw.rotation.z = side * -0.22
+
 	_create_skin_accessories()
 
 func _create_skin_accessories() -> void:
 	for i in range(6):
 		var accessory := Node3D.new()
-		accessory.name = "SkinAccessory_%d" % i
+		accessory.name = "SymbioteVariant_%d" % i
 		accessory.visible = i == skin_index
 		body_visual.add_child(accessory)
 		skin_accessories.append(accessory)
-	var gold := _make_material(Color("#ffd56a"))
-	var ice := _make_material(Color("#a9f4ff"))
-	var violet := _make_material(Color("#d8a0ff"))
-	var red := _make_material(Color("#ff795e"))
-	var green := _make_material(Color("#b8f078"))
-	var white := _make_material(Color("#f1f5f8"))
 
-	# Âmbar: crista e ombreiras douradas.
-	_add_sphere(skin_accessories[0], Vector3(0, 2.28, -0.01), Vector3(0.12, 0.25, 0.12), gold)
-	_add_box(skin_accessories[0], Vector3(0, 1.18, -0.39), Vector3(0.48, 0.13, 0.06), gold)
-	# Musgo: folhas/galhos curtos nas laterais da cabeça.
+	var accent := _make_material(Color("#a8c7d8"))
+	var glow := _make_material(Color("#d9f7ff"))
+	glow.emission_enabled = true
+	glow.emission = Color("#70dfff")
+	glow.emission_energy_multiplier = 0.55
+	# Cada variante recebe uma marca orgânica discreta, sem armadura ou roupa.
 	for side in [-1.0, 1.0]:
-		var leaf := _add_sphere(skin_accessories[1], Vector3(side * 0.39, 2.18, 0), Vector3(0.11, 0.28, 0.07), green)
-		leaf.rotation.z = side * -0.65
-	# Gelo: chifres cristalinos.
-	for side in [-1.0, 1.0]:
-		var horn := _add_box(skin_accessories[2], Vector3(side * 0.25, 2.23, 0), Vector3(0.12, 0.38, 0.12), ice)
-		horn.rotation.z = side * -0.38
-	# Lava: faixa de testa e placas nos ombros.
-	_add_box(skin_accessories[3], Vector3(0, 2.13, -0.31), Vector3(0.55, 0.12, 0.12), red)
-	# Violeta: coroa geométrica e mochila.
-	_add_box(skin_accessories[4], Vector3(0, 2.22, 0), Vector3(0.58, 0.12, 0.22), violet)
-	_add_box(skin_accessories[4], Vector3(0, 1.02, 0.39), Vector3(0.42, 0.5, 0.18), violet)
-	# Dourado: halo/anel de energia atrás da cabeça.
-	var halo := _add_torus(skin_accessories[5], Vector3(0, 1.94, 0.22), 0.39, 0.055, gold)
-	halo.rotation.x = PI * 0.5
-	_add_sphere(skin_accessories[5], Vector3(0, 2.27, 0.02), Vector3(0.13, 0.13, 0.13), white)
+		_add_sphere(skin_accessories[0], Vector3(side * 0.47, 1.20, -0.24), Vector3(0.07, 0.23, 0.07), accent)
+		var moss_spike := _add_capsule(skin_accessories[1], Vector3(side * 0.37, 2.18, 0.04), 0.07, 0.30, accent)
+		moss_spike.rotation.z = side * -0.55
+		var ice_spike := _add_sphere(skin_accessories[2], Vector3(side * 0.31, 2.24, 0.02), Vector3(0.08, 0.25, 0.08), glow)
+		ice_spike.rotation.z = side * -0.45
+		_add_sphere(skin_accessories[3], Vector3(side * 0.42, 1.48, -0.12), Vector3(0.10, 0.25, 0.10), accent)
+		_add_capsule(skin_accessories[4], Vector3(side * 0.38, 2.16, 0.08), 0.065, 0.26, glow).rotation.z = side * -0.4
+		_add_sphere(skin_accessories[5], Vector3(side * 0.45, 1.83, 0.18), Vector3(0.09, 0.09, 0.09), glow)
 
 func _add_box(parent: Node3D, pos: Vector3, size: Vector3, material: Material) -> MeshInstance3D:
 	var node := MeshInstance3D.new()
@@ -257,9 +263,11 @@ func _add_capsule(parent: Node3D, pos: Vector3, radius: float, height: float, ma
 func _make_material(color: Color) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
 	material.albedo_color = color
-	material.roughness = 0.82
-	material.metallic = 0.02
-	material.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	material.roughness = 0.28
+	material.metallic = 0.08
+	material.specular = 0.72
+	material.clearcoat_enabled = true
+	material.clearcoat = 0.38
 	return material
 
 func _animate_character(delta: float, input_vector: Vector2) -> void:

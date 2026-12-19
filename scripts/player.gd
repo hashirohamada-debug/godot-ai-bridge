@@ -204,7 +204,7 @@ func cycle_skin() -> void:
 
 func _apply_skin_palette() -> void:
 	var colors := [Color(0.30,0.20,0.14), Color(0.18,0.34,0.16), Color(0.48,0.72,0.82), Color(0.68,0.19,0.08), Color(0.34,0.20,0.52), Color(0.68,0.48,0.12)]
-	var fur := colors[skin_index]
+	var fur: Color = colors[skin_index] as Color
 	for arm in [left_arm, right_arm]:
 		if is_instance_valid(arm):
 			arm.material_override = _make_material(fur)

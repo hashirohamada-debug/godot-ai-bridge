@@ -1,4 +1,8 @@
 {
   "version": 1,
-  "files": []
+  "files": [
+    { "path": "scripts/player.gd" },
+    { "path": "scripts/world.gd" },
+    { "path": "scenes/world.tscn" }
+  ]
 }

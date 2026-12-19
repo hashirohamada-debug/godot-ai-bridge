@@ -28,6 +28,11 @@ var animation_time := 0.0
 var locomotion_blend := 0.0
 var was_on_floor := true
 var landing_time := 0.0
+var speed_trail_nodes: Array[MeshInstance3D] = []
+var speed_trail_life: Array[float] = []
+var speed_trail_drift: Array[Vector3] = []
+var speed_trail_cursor := 0
+var speed_trail_spawn_timer := 0.0
 var morphing := false
 var morph_time := 0.0
 var morph_duration := 1.05
@@ -49,6 +54,7 @@ func _ready() -> void:
 	_add_humanoid_collision()
 	_add_camera()
 	_build_initial_shape()
+	_create_speed_trail()
 	_set_form_label()
 
 func _physics_process(delta: float) -> void:
@@ -72,7 +78,8 @@ func _physics_process(delta: float) -> void:
 		InputMap.add_action("sprint")
 	if not InputMap.has_action("jump"):
 		InputMap.add_action("jump")
-	var active_speed: float = RUN_SPEED if Input.is_action_pressed("sprint") else WALK_SPEED
+	var sprinting: bool = Input.is_action_pressed("sprint")
+	var active_speed: float = 26.0 if sprinting else WALK_SPEED
 	match current_form:
 		1: active_speed = 4.6 # Cubo: pesado e estável.
 		2: active_speed = 8.2 # Esfera: deslocamento rápido.
@@ -80,7 +87,7 @@ func _physics_process(delta: float) -> void:
 		4: active_speed = 4.0 # Árvore: forma resistente.
 		5: active_speed = 10.0 # Veículo: maior velocidade.
 	if custom_object_active:
-		active_speed = 6.0
+		active_speed = 6.0 if not sprinting else 20.0
 
 	if has_input:
 		var target_velocity := move_direction * active_speed
@@ -123,6 +130,7 @@ func _process(delta: float) -> void:
 		_update_dissolve()
 	else:
 		_update_locomotion_animation(delta)
+	_update_speed_trail(delta)
 
 func play_absorb_feedback() -> void:
 	if morphing or dissolved:
@@ -188,6 +196,56 @@ func _apply_skin_palette() -> void:
 			color = color.lightened(0.22)
 		mm.set_instance_color(i, color)
 
+func _create_speed_trail() -> void:
+	var cube := BoxMesh.new()
+	cube.size = Vector3(0.18, 0.18, 0.18)
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(0.12, 0.78, 1.0, 0.9)
+	material.emission_enabled = true
+	material.emission = Color(0.08, 0.55, 1.0)
+	material.emission_energy_multiplier = 1.8
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	for i in range(22):
+		var block := MeshInstance3D.new()
+		block.name = "SuperSpeedTrail_%02d" % i
+		block.mesh = cube
+		block.material_override = material
+		block.visible = false
+		add_child(block)
+		speed_trail_nodes.append(block)
+		speed_trail_life.append(0.0)
+		speed_trail_drift.append(Vector3.ZERO)
+
+func _update_speed_trail(delta: float) -> void:
+	var sprinting := Input.is_action_pressed("sprint")
+	var horizontal_speed := Vector2(velocity.x, velocity.z).length()
+	for i in range(speed_trail_nodes.size()):
+		if speed_trail_life[i] > 0.0:
+			speed_trail_life[i] = maxf(0.0, speed_trail_life[i] - delta)
+			var block := speed_trail_nodes[i]
+			block.global_position += speed_trail_drift[i] * delta
+			var fade := speed_trail_life[i] / 0.42
+			block.scale = Vector3.ONE * (0.18 + fade * 0.72)
+			block.visible = speed_trail_life[i] > 0.0
+	if not sprinting or horizontal_speed < 7.0 or morphing or dissolved:
+		speed_trail_spawn_timer = 0.0
+		return
+	speed_trail_spawn_timer -= delta
+	if speed_trail_spawn_timer > 0.0:
+		return
+	speed_trail_spawn_timer = 0.045
+	var index := speed_trail_cursor
+	speed_trail_cursor = (speed_trail_cursor + 1) % speed_trail_nodes.size()
+	var block := speed_trail_nodes[index]
+	var behind := global_transform.basis.z.normalized()
+	var side := global_transform.basis.x.normalized() * randf_range(-0.75, 0.75)
+	block.global_position = global_position + behind * randf_range(0.65, 1.8) + side + Vector3.UP * randf_range(0.12, 1.5)
+	block.scale = Vector3.ONE * randf_range(0.65, 1.35)
+	block.rotation = Vector3(randf() * TAU, randf() * TAU, randf() * TAU)
+	block.visible = true
+	speed_trail_life[index] = 0.42
+	speed_trail_drift[index] = behind * randf_range(5.0, 9.0) + Vector3.UP * randf_range(0.3, 1.4)
+
 func _update_locomotion_animation(delta: float) -> void:
 	if voxel_visual == null or voxel_visual.multimesh == null or current_form != 0 or custom_object_active or morphing or dissolved:
 		return
@@ -195,10 +253,14 @@ func _update_locomotion_animation(delta: float) -> void:
 	var target_blend := clampf(horizontal_speed / RUN_SPEED, 0.0, 1.0)
 	locomotion_blend = move_toward(locomotion_blend, target_blend, delta * 5.5)
 	var moving := locomotion_blend > 0.025
-	var run_phase := animation_time * lerpf(2.2, 10.5, locomotion_blend)
-	var bob := absf(sin(run_phase * 2.0)) * 0.075 * locomotion_blend
+	var sprint_boost := 1.0 if not Input.is_action_pressed("sprint") else 1.85
+	var run_phase := animation_time * lerpf(2.2, 10.5, locomotion_blend) * sprint_boost
+	var bob := absf(sin(run_phase * 2.0)) * (0.075 + (0.11 if sprint_boost > 1.0 else 0.0)) * locomotion_blend
 	var idle_breath := sin(animation_time * 2.0) * 0.018
 	var landing_squash := (landing_time / 0.18) * 0.10
+	var sprint_lean := 0.0
+	if Input.is_action_pressed("sprint") and horizontal_speed > 3.0:
+		sprint_lean = 0.10
 	for i in range(VOXEL_COUNT):
 		var base_position := target_positions[i]
 		var section := i % 6
@@ -216,6 +278,8 @@ func _update_locomotion_animation(delta: float) -> void:
 		elif section == 4 or section == 5:
 			offset.y = idle_breath * 1.4 + bob
 		var p := base_position + offset
+		if sprint_lean > 0.0 and section >= 2:
+			p.z += sprint_lean * (p.y / 2.0)
 		var scale_y := 1.0 - landing_squash
 		var transform := Transform3D(Basis().scaled(Vector3(1.0, scale_y, 1.0)), p)
 		voxel_visual.multimesh.set_instance_transform(i, transform)
@@ -544,8 +608,11 @@ func _add_voxel_system() -> void:
 	material.vertex_color_use_as_albedo = true
 	material.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT
 	material.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-	material.roughness = 1.0
-	material.metallic = 0.0
+	material.roughness = 0.58
+	material.metallic = 0.18
+	material.emission_enabled = true
+	material.emission = Color(0.20, 0.28, 0.34)
+	material.emission_energy_multiplier = 0.38
 	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	voxel_visual.material_override = material
 	add_child(voxel_visual)

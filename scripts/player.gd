@@ -94,7 +94,7 @@ func _process(delta: float) -> void:
 	if is_instance_valid(camera_pivot):
 		camera_pivot.position = camera_pivot.position.lerp(Vector3(0.0, 1.15, 0.0), minf(delta * 8.0, 1.0))
 	if is_instance_valid(body_visual):
-		var target_alpha := 0.22 if dissolved else 1.0
+		var target_alpha: float = 0.0 if dissolved else 1.0
 		dissolve_amount = move_toward(dissolve_amount, target_alpha, delta * 2.8)
 		_set_character_alpha(dissolve_amount)
 
@@ -253,14 +253,14 @@ func transform_into_looked_at_object() -> bool:
 		return true
 	custom_object_active = true
 	custom_object_name = str(collider.name)
-	var target_color := Color(0.28, 0.72, 0.88)
+	var target_color: Color = Color(0.28, 0.72, 0.88)
 	if collider is GeometryInstance3D:
-		var source_material := (collider as GeometryInstance3D).get_active_material(0)
+		var source_material: Material = (collider as GeometryInstance3D).get_active_material(0)
 		if source_material is StandardMaterial3D:
 			target_color = (source_material as StandardMaterial3D).albedo_color
 	fur_material.albedo_color = target_color
 	accent_material.albedo_color = target_color.lightened(0.32)
-	var bounds_scale := Vector3.ONE
+	var bounds_scale: Vector3 = Vector3.ONE
 	if collider is Node3D:
 		bounds_scale = (collider as Node3D).global_basis.get_scale()
 	morph_scale = Vector3(

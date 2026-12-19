@@ -12,15 +12,32 @@ var joystick_knob: Panel
 var camera_sensitivity := 0.0042
 var joystick_default_position := Vector2(24, 24)
 var joystick_radius := 66.0
+var collected_cores: int = 0
+var core_label: Label
+var mission_label: Label
+var extraction_ring: MeshInstance3D
+var shard_nodes: Array[Node3D] = []
+var extraction_open: bool = false
 
 func _ready() -> void:
 	_setup_environment()
 	_create_ground()
+	_create_arena_boundaries()
 	_create_car()
 	_create_player()
 	_create_mobile_controls()
+	_create_shards()
+	_create_extraction_portal()
 	_apply_retro_3d_style()
 	_update_joystick_default_position()
+
+func _process(delta: float) -> void:
+	var tick: float = float(Time.get_ticks_msec()) * 0.001
+	for i in range(shard_nodes.size()):
+		var shard: Node3D = shard_nodes[i]
+		if is_instance_valid(shard):
+			shard.rotation.y += delta * 1.1
+			shard.position.y = 0.08 + sin(tick * 2.2 + float(i) * 2.1) * 0.12
 
 func _setup_environment() -> void:
 	var environment := WorldEnvironment.new()
@@ -79,7 +96,7 @@ func _collect_visual_nodes(node: Node, output: Array[Node]) -> void:
 func _create_ground() -> void:
 	var ground := MeshInstance3D.new()
 	var mesh := PlaneMesh.new()
-	mesh.size = Vector2(180, 180)
+	mesh.size = Vector2(64, 64)
 	mesh.subdivide_width = 48
 	mesh.subdivide_depth = 48
 	ground.mesh = mesh
@@ -96,7 +113,7 @@ func _create_ground() -> void:
 	var floor_body := StaticBody3D.new()
 	var collision := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
-	shape.size = Vector3(180, 0.2, 180)
+	shape.size = Vector3(64, 0.2, 64)
 	collision.shape = shape
 	collision.position.y = -0.1
 	floor_body.add_child(collision)
@@ -249,9 +266,150 @@ func _create_animals() -> void:
 		head.material_override = fur
 		animal.add_child(head)
 
+func _create_arena_boundaries() -> void:
+	var wall_material := StandardMaterial3D.new()
+	wall_material.albedo_color = Color(0.075, 0.095, 0.11)
+	wall_material.roughness = 1.0
+	_add_boundary_wall(Vector3(0, 1.5, -32), Vector3(64, 3, 1), wall_material)
+	_add_boundary_wall(Vector3(0, 1.5, 32), Vector3(64, 3, 1), wall_material)
+	_add_boundary_wall(Vector3(-32, 1.5, 0), Vector3(1, 3, 64), wall_material)
+	_add_boundary_wall(Vector3(32, 1.5, 0), Vector3(1, 3, 64), wall_material)
+
+func _add_boundary_wall(wall_position: Vector3, wall_size: Vector3, material: Material) -> void:
+	var body := StaticBody3D.new()
+	body.position = wall_position
+	var visual := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = wall_size
+	visual.mesh = mesh
+	visual.material_override = material
+	body.add_child(visual)
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = wall_size
+	collision.shape = shape
+	body.add_child(collision)
+	add_child(body)
+
+func _create_shards() -> void:
+	var positions: Array[Vector3] = [
+		Vector3(-12, 0, -10),
+		Vector3(13, 0, -9),
+		Vector3(-10, 0, 16)
+	]
+	for i in range(positions.size()):
+		var shard := Area3D.new()
+		shard.name = "Nucleo_%d" % (i + 1)
+		shard.position = positions[i]
+		shard.collision_layer = 0
+		shard.collision_mask = 1
+		var collision := CollisionShape3D.new()
+		var sphere_shape := SphereShape3D.new()
+		sphere_shape.radius = 1.25
+		collision.shape = sphere_shape
+		collision.position.y = 0.9
+		shard.add_child(collision)
+
+		var crystal := MeshInstance3D.new()
+		var crystal_mesh := SphereMesh.new()
+		crystal_mesh.radius = 0.48
+		crystal_mesh.height = 0.96
+		crystal.mesh = crystal_mesh
+		crystal.position.y = 0.9
+		var crystal_material := StandardMaterial3D.new()
+		crystal_material.albedo_color = Color(0.08, 0.72, 0.9)
+		crystal_material.emission_enabled = true
+		crystal_material.emission = Color(0.025, 0.42, 0.72)
+		crystal_material.emission_energy_multiplier = 1.8
+		crystal_material.metallic = 0.25
+		crystal_material.roughness = 0.28
+		crystal.material_override = crystal_material
+		shard.add_child(crystal)
+
+		var orbit := MeshInstance3D.new()
+		var orbit_mesh := TorusMesh.new()
+		orbit_mesh.inner_radius = 0.62
+		orbit_mesh.outer_radius = 0.68
+		orbit.mesh = orbit_mesh
+		orbit.position.y = 0.9
+		var orbit_material := StandardMaterial3D.new()
+		orbit_material.albedo_color = Color(0.18, 0.8, 0.95)
+		orbit_material.emission_enabled = true
+		orbit_material.emission = Color(0.04, 0.35, 0.55)
+		orbit.material_override = orbit_material
+		shard.add_child(orbit)
+
+		shard.body_entered.connect(_on_shard_body_entered.bind(shard))
+		add_child(shard)
+		shard_nodes.append(shard)
+
+func _on_shard_body_entered(body: Node3D, shard: Area3D) -> void:
+	if body != player_ref or not is_instance_valid(shard):
+		return
+	shard_nodes.erase(shard)
+	shard.queue_free()
+	collected_cores = mini(collected_cores + 1, 3)
+	if is_instance_valid(core_label):
+		core_label.text = "NÚCLEOS  %d / 3" % collected_cores
+	if is_instance_valid(player_ref):
+		player_ref.call("play_absorb_feedback")
+	if collected_cores >= 3:
+		extraction_open = true
+		if is_instance_valid(mission_label):
+			mission_label.text = "PORTAL ATIVO: alcance a extração"
+		if is_instance_valid(extraction_ring):
+			var portal_material := extraction_ring.material_override as StandardMaterial3D
+			if portal_material != null:
+				portal_material.albedo_color = Color(0.12, 0.95, 0.48)
+				portal_material.emission = Color(0.04, 0.85, 0.28)
+	else:
+		if is_instance_valid(mission_label):
+			mission_label.text = "NÚCLEO ABSORVIDO — continue explorando"
+
+func _create_extraction_portal() -> void:
+	var portal := Area3D.new()
+	portal.name = "ExtractionPortal"
+	portal.position = Vector3(0, 0, -25)
+	portal.collision_layer = 0
+	portal.collision_mask = 1
+	var collision := CollisionShape3D.new()
+	var cylinder := CylinderShape3D.new()
+	cylinder.radius = 2.1
+	cylinder.height = 3.2
+	collision.shape = cylinder
+	collision.position.y = 1.5
+	portal.add_child(collision)
+
+	extraction_ring = MeshInstance3D.new()
+	var ring_mesh := TorusMesh.new()
+	ring_mesh.inner_radius = 1.45
+	ring_mesh.outer_radius = 1.72
+	extraction_ring.mesh = ring_mesh
+	extraction_ring.rotation.x = PI * 0.5
+	extraction_ring.position.y = 1.55
+	var ring_material := StandardMaterial3D.new()
+	ring_material.albedo_color = Color(0.08, 0.24, 0.34)
+	ring_material.emission_enabled = true
+	ring_material.emission = Color(0.02, 0.12, 0.2)
+	ring_material.emission_energy_multiplier = 1.4
+	extraction_ring.material_override = ring_material
+	portal.add_child(extraction_ring)
+	portal.body_entered.connect(_on_extraction_body_entered)
+	add_child(portal)
+
+func _on_extraction_body_entered(body: Node3D) -> void:
+	if body != player_ref:
+		return
+	if extraction_open:
+		if is_instance_valid(mission_label):
+			mission_label.text = "BETA CONCLUÍDA — EXTRAÇÃO REALIZADA"
+	else:
+		if is_instance_valid(mission_label):
+			mission_label.text = "EXTRAÇÃO BLOQUEADA — faltam núcleos"
+
 func _create_car() -> void:
 	var car := Node3D.new()
-	car.position = Vector3(5, 0, -5)
+	car.position = Vector3(6, 0, -7)
 	add_child(car)
 	var chassis := MeshInstance3D.new()
 	var chassis_mesh := BoxMesh.new()
@@ -291,7 +449,7 @@ func _create_player() -> void:
 	player.name = "Player"
 	player.set_script(PLAYER_SCRIPT)
 	player_ref = player
-	player.position = Vector3(0, 0.2, 2)
+	player.position = Vector3(0, 0.2, 5)
 	add_child(player)
 
 func _create_mobile_controls() -> void:
@@ -371,6 +529,15 @@ func _create_mobile_controls() -> void:
 	skin_button.pressed.connect(_on_skin_pressed)
 	layer.add_child(skin_button)
 
+	var form_button := Button.new()
+	form_button.text = "CICLAR FORMA"
+	form_button.custom_minimum_size = Vector2(144, 42)
+	form_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	form_button.position = Vector2(-166, -246)
+	form_button.add_theme_font_size_override("font_size", 12)
+	form_button.pressed.connect(_on_form_pressed)
+	layer.add_child(form_button)
+
 	var dissolve_button := Button.new()
 	dissolve_button.text = "ESPALHAR BLOCOS"
 	dissolve_button.custom_minimum_size = Vector2(144, 48)
@@ -388,6 +555,25 @@ func _create_mobile_controls() -> void:
 	layer.add_child(title)
 	if is_instance_valid(player_ref):
 		player_ref.set("form_label", title)
+
+	core_label = Label.new()
+	core_label.text = "NÚCLEOS  0 / 3"
+	core_label.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	core_label.position = Vector2(-174, 18)
+	core_label.custom_minimum_size = Vector2(158, 28)
+	core_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	core_label.add_theme_font_size_override("font_size", 16)
+	core_label.add_theme_color_override("font_color", Color(0.45, 0.92, 1.0))
+	layer.add_child(core_label)
+
+	mission_label = Label.new()
+	mission_label.text = "OBJETIVO: absorva os 3 núcleos"
+	mission_label.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	mission_label.position = Vector2(18, 48)
+	mission_label.custom_minimum_size = Vector2(290, 28)
+	mission_label.add_theme_font_size_override("font_size", 13)
+	mission_label.add_theme_color_override("font_color", Color(0.88, 0.93, 0.98))
+	layer.add_child(mission_label)
 
 func _update_joystick_default_position() -> void:
 	if not is_instance_valid(joystick_base):
@@ -483,6 +669,10 @@ func _rotate_camera(delta_position: Vector2) -> void:
 func _on_dissolve_pressed() -> void:
 	if is_instance_valid(player_ref):
 		player_ref.call("toggle_dissolve")
+
+func _on_form_pressed() -> void:
+	if is_instance_valid(player_ref):
+		player_ref.call("cycle_form")
 
 func _on_skin_pressed() -> void:
 	if is_instance_valid(player_ref):

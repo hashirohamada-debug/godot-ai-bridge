@@ -46,6 +46,8 @@ var accent_material: StandardMaterial3D
 var dark_material: StandardMaterial3D
 var light_material: StandardMaterial3D
 var eye_material: StandardMaterial3D
+var organic_skin_texture: NoiseTexture2D
+var torso_base_scale := Vector3.ONE
 var skin_accessories: Array[Node3D] = []
 var skin_palette: Array[Color] = [Color("#11151b"), Color("#173b2d"), Color("#17384b"), Color("#4a1718"), Color("#302044"), Color("#51401a")]
 var skin_accent_palette: Array[Color] = [Color("#a8c7d8"), Color("#8fdb9c"), Color("#8cecff"), Color("#ff795f"), Color("#d5a5ff"), Color("#ffe28a")]
@@ -135,6 +137,9 @@ func _build_character() -> void:
 	add_child(body_visual)
 
 	fur_material = _make_material(Color("#090d13"))
+	organic_skin_texture = _make_organic_skin_texture()
+	fur_material.albedo_texture = organic_skin_texture
+	fur_material.uv1_scale = Vector3(2.4, 2.4, 2.4)
 	accent_material = _make_material(Color("#b8f4ed"))
 	dark_material = _make_material(Color("#020408"))
 	light_material = _make_material(Color("#d8fff9"))
@@ -142,8 +147,9 @@ func _build_character() -> void:
 
 	# Silhueta de simbionte: tronco em gota, cabeça fundida e superfície orgânica.
 	torso = _add_sphere(body_visual, Vector3(0.0, 1.02, 0.02), Vector3(0.66, 0.83, 0.48), fur_material)
+	torso_base_scale = torso.scale
 	var chest := _add_sphere(body_visual, Vector3(0.0, 1.20, -0.20), Vector3(0.54, 0.53, 0.34), fur_material)
-	var skull := _add_sphere(body_visual, Vector3(0.0, 1.91, -0.015), Vector3(0.56, 0.58, 0.48), fur_material)
+	head = _add_sphere(body_visual, Vector3(0.0, 1.91, -0.015), Vector3(0.56, 0.58, 0.48), fur_material)
 	var jaw := _add_sphere(body_visual, Vector3(0.0, 1.62, -0.30), Vector3(0.43, 0.29, 0.30), fur_material)
 
 	# Olhos brancos alongados e inclinados, sem pupilas humanas.
@@ -264,6 +270,25 @@ func _add_capsule(parent: Node3D, pos: Vector3, radius: float, height: float, ma
 	parent.add_child(node)
 	return node
 
+func _make_organic_skin_texture() -> NoiseTexture2D:
+	var noise := FastNoiseLite.new()
+	noise.noise_type = FastNoiseLite.TYPE_CELLULAR
+	noise.frequency = 0.055
+	noise.fractal_octaves = 3
+	noise.fractal_gain = 0.48
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color("#18252b"))
+	ramp.add_point(0.34, Color("#52656a"))
+	ramp.add_point(0.68, Color("#a8c0b8"))
+	ramp.set_color(1, Color("#e3f4e9"))
+	var texture := NoiseTexture2D.new()
+	texture.width = 128
+	texture.height = 128
+	texture.seamless = true
+	texture.noise = noise
+	texture.color_ramp = ramp
+	return texture
+
 func _make_material(color: Color) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
 	material.albedo_color = color
@@ -284,6 +309,11 @@ func _animate_character(delta: float, input_vector: Vector2) -> void:
 		body_visual.rotation.y = lerp_angle(body_visual.rotation.y, target_yaw, minf(delta * 10.0, 1.0))
 	var phase := animation_time * (5.0 + speed * 0.75)
 	var swing := sin(phase) * 0.52 * locomotion_blend
+	var jelly := sin(animation_time * 3.4) * 0.018 + locomotion_blend * 0.012
+	if is_instance_valid(torso):
+		torso.scale = torso_base_scale * Vector3(1.0 + jelly, 1.0 - jelly * 0.72, 1.0 + jelly)
+	if is_instance_valid(head):
+		head.rotation.z = sin(animation_time * 2.1) * 0.025 + input_vector.x * -0.035
 	var bounce := absf(cos(phase)) * 0.045 * locomotion_blend
 	if landing_bounce > 0.0:
 		bounce += landing_bounce * 0.35
@@ -320,8 +350,23 @@ func _apply_skin_palette() -> void:
 		dark_material.albedo_color = Color("#24212b").lerp(fur.darkened(0.72), 0.18)
 	if is_instance_valid(light_material):
 		light_material.albedo_color = fur.lightened(0.58)
+	if is_instance_valid(fur_material):
+		fur_material.roughness = 0.24 + float(skin_index % 3) * 0.08
+		fur_material.metallic = 0.03 if skin_index == 1 else (0.18 if skin_index == 5 else 0.07)
 	for i in range(skin_accessories.size()):
 		skin_accessories[i].visible = i == skin_index
+		_tint_skin_accessory(skin_accessories[i], accent)
+func _tint_skin_accessory(root: Node, tint: Color) -> void:
+	for child in root.get_children():
+		if child is GeometryInstance3D:
+			var mesh_node := child as GeometryInstance3D
+			var material := mesh_node.material_override as StandardMaterial3D
+			if material != null:
+				material.albedo_color = tint
+				if material.emission_enabled:
+					material.emission = tint
+		_tint_skin_accessory(child, tint)
+
 func cycle_form() -> void:
 	current_form = (current_form + 1) % form_names.size()
 	var form_scales: Array[Vector3] = [

@@ -802,6 +802,7 @@ func _create_mobile_controls() -> void:
 	layer.add_child(title)
 	if is_instance_valid(player_ref):
 		player_ref.set("form_label", title)
+		player_ref.call("_set_form_label")
 
 	progression_label = Label.new()
 	progression_label.text = "NÍVEL 1  |  XP 0 / 40"

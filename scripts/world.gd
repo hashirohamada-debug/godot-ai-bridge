@@ -10,6 +10,8 @@ var camera_last_position := Vector2.ZERO
 var joystick_base: Panel
 var joystick_knob: Panel
 var camera_sensitivity := 0.0042
+var joystick_default_position := Vector2(24, -174)
+var joystick_radius := 64.0
 
 func _ready() -> void:
 	_setup_environment()
@@ -20,7 +22,7 @@ func _ready() -> void:
 	_create_car()
 	_create_player()
 	_create_mobile_controls()
-	_apply_cartoon_style()
+	_apply_retro_3d_style()
 
 func _setup_environment() -> void:
 	var environment := WorldEnvironment.new()
@@ -55,9 +57,8 @@ func _setup_environment() -> void:
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	add_child(sun)
 
-func _apply_cartoon_style() -> void:
-	# Mantém a cena 3D e a mecânica de voxels, mas aplica iluminação toon
-	# e cores chapadas para dar uma leitura visual de cartoon.
+func _apply_retro_3d_style() -> void:
+	# Visual retro 3D: materiais foscos, amostragem pixelada e texturas pequenas.
 	var nodes: Array[Node] = []
 	_collect_visual_nodes(self, nodes)
 	for node in nodes:
@@ -65,10 +66,11 @@ func _apply_cartoon_style() -> void:
 			var visual := node as GeometryInstance3D
 			var material := visual.material_override as StandardMaterial3D
 			if material != null:
-				material.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
-				material.specular_mode = BaseMaterial3D.SPECULAR_TOON
+				material.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT
+				material.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 				material.roughness = 1.0
 				material.metallic = 0.0
+				material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 				material.disable_receive_shadows = false
 
 func _collect_visual_nodes(node: Node, output: Array[Node]) -> void:
@@ -87,9 +89,9 @@ func _create_ground() -> void:
 	material.albedo_color = Color(0.19, 0.31, 0.19)
 	material.roughness = 0.96
 	material.metallic = 0.02
-	material.detail_enabled = true
-	material.detail_albedo = _make_ground_detail()
-	material.detail_uv1_scale = Vector3(22, 22, 1)
+	material.albedo_texture = _make_retro_ground_texture()
+	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	material.uv1_scale = Vector3(18, 18, 1)
 	ground.material_override = material
 	ground.position.y = -0.08
 	add_child(ground)
@@ -103,13 +105,20 @@ func _create_ground() -> void:
 	floor_body.add_child(collision)
 	add_child(floor_body)
 
-func _make_ground_detail() -> Texture2D:
-	var image := Image.create(64, 64, false, Image.FORMAT_RGBA8)
-	for y in range(64):
-		for x in range(64):
-			var n := float((x * 37 + y * 19 + x * y * 3) % 31) / 31.0
-			var shade := 0.72 + n * 0.28
-			image.set_pixel(x, y, Color(shade, shade, shade, 1.0))
+func _make_retro_ground_texture() -> Texture2D:
+	# Textura 32x32 com manchas em blocos, repetida no terreno.
+	var image := Image.create(32, 32, false, Image.FORMAT_RGBA8)
+	for y in range(32):
+		for x in range(32):
+			var n := int((x * 17 + y * 29 + x * y * 5) % 7)
+			var color := Color(0.16, 0.25, 0.13)
+			if n == 0 or n == 4:
+				color = Color(0.23, 0.32, 0.16)
+			elif n == 2:
+				color = Color(0.12, 0.20, 0.11)
+			elif n == 6:
+				color = Color(0.29, 0.31, 0.17)
+			image.set_pixel(x, y, color)
 	var texture := ImageTexture.create_from_image(image)
 	return texture
 
@@ -307,15 +316,15 @@ func _create_mobile_controls() -> void:
 	joystick_base = Panel.new()
 	joystick_base.name = "MovementJoystick"
 	joystick_base.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	joystick_base.size = Vector2(150, 150)
-	joystick_base.position = Vector2(24, -174)
+	joystick_base.size = Vector2(164, 164)
+	joystick_base.position = joystick_default_position
 	joystick_base.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var base_style := StyleBoxFlat.new()
 	base_style.bg_color = Color(0.04, 0.05, 0.07, 0.42)
-	base_style.corner_radius_top_left = 66
-	base_style.corner_radius_top_right = 66
-	base_style.corner_radius_bottom_left = 66
-	base_style.corner_radius_bottom_right = 66
+	base_style.corner_radius_top_left = 82
+	base_style.corner_radius_top_right = 82
+	base_style.corner_radius_bottom_left = 82
+	base_style.corner_radius_bottom_right = 82
 	base_style.border_width_left = 2
 	base_style.border_width_top = 2
 	base_style.border_width_right = 2
@@ -325,15 +334,15 @@ func _create_mobile_controls() -> void:
 	layer.add_child(joystick_base)
 
 	joystick_knob = Panel.new()
-	joystick_knob.size = Vector2(62, 62)
-	joystick_knob.position = Vector2(38, 38)
+	joystick_knob.size = Vector2(68, 68)
+	joystick_knob.position = Vector2(48, 48)
 	joystick_knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var knob_style := StyleBoxFlat.new()
 	knob_style.bg_color = Color(0.92, 0.94, 0.98, 0.78)
-	knob_style.corner_radius_top_left = 28
-	knob_style.corner_radius_top_right = 28
-	knob_style.corner_radius_bottom_left = 28
-	knob_style.corner_radius_bottom_right = 28
+	knob_style.corner_radius_top_left = 34
+	knob_style.corner_radius_top_right = 34
+	knob_style.corner_radius_bottom_left = 34
+	knob_style.corner_radius_bottom_right = 34
 	joystick_knob.add_theme_stylebox_override("panel", knob_style)
 	joystick_base.add_child(joystick_knob)
 
@@ -389,8 +398,11 @@ func _input(event: InputEvent) -> void:
 		if event.pressed:
 			# Zona inferior direita fica reservada aos botões; não gira a câmera ao tocar neles.
 			var on_action_area: bool = (event.position.x > screen_size.x * 0.58) and (event.position.y > screen_size.y * 0.70)
-			if event.position.x < screen_size.x * 0.48 and event.position.y > screen_size.y * 0.48 and joystick_finger == -1:
+			if event.position.x < screen_size.x * 0.56 and event.position.y > screen_size.y * 0.42 and joystick_finger == -1:
 				joystick_finger = event.index
+				# Analógico flutuante: nasce exatamente onde o dedo toca.
+				var half_size := joystick_base.size * 0.5
+				joystick_base.global_position = event.position - half_size
 				_update_joystick(event.position)
 			elif event.position.x >= screen_size.x * 0.48 and not on_action_area and camera_finger == -1:
 				camera_finger = event.index
@@ -422,17 +434,17 @@ func _update_joystick(screen_position: Vector2) -> void:
 		return
 	var center := joystick_base.global_position + joystick_base.size * 0.5
 	var offset := screen_position - center
-	var radius := 58.0
+	var radius := joystick_radius
 	if offset.length() > radius:
 		offset = offset.normalized() * radius
 	joystick_knob.position = joystick_base.size * 0.5 - joystick_knob.size * 0.5 + offset
 	var strength := offset / radius
 	# Zona morta pequena evita passos involuntários; a curva mantém precisão perto do centro.
 	var magnitude := strength.length()
-	if magnitude < 0.13:
+	if magnitude < 0.08:
 		strength = Vector2.ZERO
 	else:
-		var curved_magnitude := pow(inverse_lerp(0.13, 1.0, minf(magnitude, 1.0)), 1.25)
+		var curved_magnitude := pow(inverse_lerp(0.08, 1.0, minf(magnitude, 1.0)), 1.08)
 		strength = strength.normalized() * curved_magnitude
 	_set_move_action("move_right", maxf(strength.x, 0.0))
 	_set_move_action("move_left", maxf(-strength.x, 0.0))
@@ -448,6 +460,8 @@ func _set_move_action(action: String, strength: float) -> void:
 func _reset_joystick() -> void:
 	if is_instance_valid(joystick_knob):
 		joystick_knob.position = joystick_base.size * 0.5 - joystick_knob.size * 0.5
+	if is_instance_valid(joystick_base):
+		joystick_base.position = joystick_default_position
 	for action in ["move_left", "move_right", "move_forward", "move_back"]:
 		Input.action_release(action)
 

@@ -479,21 +479,21 @@ func _create_absorbables() -> void:
 			visual.material_override = material
 			match int(tier_data["tier"]):
 				1:
-					var mesh := BoxMesh.new()
-					mesh.size = Vector3.ONE * 0.38
-					visual.mesh = mesh
+					var fragment_mesh := BoxMesh.new()
+					fragment_mesh.size = Vector3.ONE * 0.38
+					visual.mesh = fragment_mesh
 					visual.rotation_degrees = Vector3(18, 24, 12)
 				2:
-					var mesh := SphereMesh.new()
-					mesh.radius = 0.48
-					mesh.height = 0.86
-					visual.mesh = mesh
+					var stone_mesh := SphereMesh.new()
+					stone_mesh.radius = 0.48
+					stone_mesh.height = 0.86
+					visual.mesh = stone_mesh
 					visual.position.y = 0.45
 				3:
-					var mesh := SphereMesh.new()
-					mesh.radius = 0.82
-					mesh.height = 1.2
-					visual.mesh = mesh
+					var bush_mesh := SphereMesh.new()
+					bush_mesh.radius = 0.82
+					bush_mesh.height = 1.2
+					visual.mesh = bush_mesh
 					visual.scale = Vector3(1.1, 0.8, 1.1)
 					visual.position.y = 0.65
 				4:
@@ -515,15 +515,15 @@ func _create_absorbables() -> void:
 					crown.material_override = material
 					item.add_child(crown)
 				5:
-					var mesh := SphereMesh.new()
-					mesh.radius = 3.2
-					mesh.height = 4.0
-					visual.mesh = mesh
+					var giant_rock_mesh := SphereMesh.new()
+					giant_rock_mesh.radius = 3.2
+					giant_rock_mesh.height = 4.0
+					visual.mesh = giant_rock_mesh
 					visual.position.y = 1.7
 				6:
-					var mesh := BoxMesh.new()
-					mesh.size = Vector3(5.0, 4.0, 5.0)
-					visual.mesh = mesh
+					var structure_mesh := BoxMesh.new()
+					structure_mesh.size = Vector3(5.0, 4.0, 5.0)
+					visual.mesh = structure_mesh
 					visual.position.y = 2.0
 			if visual.mesh != null:
 				item.add_child(visual)

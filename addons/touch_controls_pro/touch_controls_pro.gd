@@ -9,12 +9,12 @@ extends EditorPlugin
 ## Touch Controls Pro Plugin for Godot 4.x
 
 func _enter_tree() -> void:
-	add_custom_type("VirtualJoystick", "Control", preload("VirtualJoystick.gd"), null)
+	add_custom_type("TCPVirtualJoystick", "Control", preload("VirtualJoystick.gd"), null)
 	add_custom_type("TouchActionButton", "Control", preload("TouchActionButton.gd"), null)
 	print("[TouchControlsPro] Plugin activado.")
 
 
 func _exit_tree() -> void:
-	remove_custom_type("VirtualJoystick")
+	remove_custom_type("TCPVirtualJoystick")
 	remove_custom_type("TouchActionButton")
 	print("[TouchControlsPro] Plugin desactivado.")

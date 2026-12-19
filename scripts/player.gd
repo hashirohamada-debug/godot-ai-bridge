@@ -3,10 +3,13 @@ extends CharacterBody3D
 # Voxel morph controller: all visible body parts are instances of one cube mesh.
 const VOXEL_COUNT := 384
 const VOXEL_SIZE := 0.13
-const WALK_SPEED := 5.8
+const WALK_SPEED := 6.4
+const GROUND_ACCELERATION := 30.0
+const GROUND_DECELERATION := 38.0
+const AIR_ACCELERATION := 12.0
 const GRAVITY := 18.0
-const TURN_SPEED := 10.0
-const CAMERA_SENSITIVITY := 0.006
+const TURN_SPEED := 13.0
+const CAMERA_SENSITIVITY := 0.0042
 
 var camera_pivot: Node3D
 var camera: Camera3D
@@ -46,21 +49,31 @@ func _physics_process(delta: float) -> void:
 		Input.get_action_strength("move_right") - Input.get_action_strength("move_left"),
 		Input.get_action_strength("move_back") - Input.get_action_strength("move_forward")
 	).limit_length(1.0)
-	var camera_forward := -camera.global_transform.basis.z
+
+	# Use apenas o yaw da câmera para que inclinar a câmera não distorça a direção.
+	var camera_basis := camera_pivot.global_transform.basis
+	var camera_forward := -camera_basis.z
 	camera_forward.y = 0.0
 	camera_forward = camera_forward.normalized()
-	var camera_right := camera.global_transform.basis.x
+	var camera_right := camera_basis.x
 	camera_right.y = 0.0
 	camera_right = camera_right.normalized()
-	var move_direction := (camera_right * input_vector.x - camera_forward * input_vector.y).normalized()
-	if move_direction.length() > 0.01:
-		velocity.x = move_direction.x * WALK_SPEED
-		velocity.z = move_direction.z * WALK_SPEED
+	var move_direction := (camera_right * input_vector.x + camera_forward * input_vector.y).normalized()
+	var has_input := input_vector.length() > 0.10 and move_direction.length() > 0.01
+	var acceleration := GROUND_ACCELERATION if is_on_floor() else AIR_ACCELERATION
+
+	if has_input:
+		var target_velocity := move_direction * WALK_SPEED
+		velocity.x = move_toward(velocity.x, target_velocity.x, acceleration * delta)
+		velocity.z = move_toward(velocity.z, target_velocity.z, acceleration * delta)
 		if not morphing and not dissolved:
-			rotation.y = lerp_angle(rotation.y, atan2(move_direction.x, move_direction.z), TURN_SPEED * delta)
+			var target_angle := atan2(move_direction.x, move_direction.z)
+			rotation.y = lerp_angle(rotation.y, target_angle, TURN_SPEED * delta)
 	else:
-		velocity.x = move_toward(velocity.x, 0.0, WALK_SPEED * 6.0 * delta)
-		velocity.z = move_toward(velocity.z, 0.0, WALK_SPEED * 6.0 * delta)
+		var braking := GROUND_DECELERATION if is_on_floor() else AIR_ACCELERATION
+		velocity.x = move_toward(velocity.x, 0.0, braking * delta)
+		velocity.z = move_toward(velocity.z, 0.0, braking * delta)
+
 	if not is_on_floor():
 		velocity.y -= GRAVITY * delta
 	else:
@@ -417,9 +430,10 @@ func _add_voxel_system() -> void:
 	voxel_visual.multimesh = mm
 	var material := StandardMaterial3D.new()
 	material.vertex_color_use_as_albedo = true
-	material.roughness = 0.34
-	material.metallic = 0.62
-	material.metallic_specular = 0.78
+	material.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+	material.specular_mode = BaseMaterial3D.SPECULAR_TOON
+	material.roughness = 1.0
+	material.metallic = 0.0
 	voxel_visual.material_override = material
 	add_child(voxel_visual)
 	# Paleta aplicada por instância para manter o visual leve no celular.
@@ -445,6 +459,7 @@ func _add_camera() -> void:
 	camera_pivot.add_child(arm)
 	camera = Camera3D.new()
 	camera.current = true
+	camera.fov = 76.0
 	arm.add_child(camera)
 
 func rotate_camera(delta_position: Vector2) -> void:

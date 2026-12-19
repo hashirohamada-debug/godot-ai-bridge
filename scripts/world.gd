@@ -486,53 +486,49 @@ func _create_mobile_controls() -> void:
 		retro_overlay.material = retro_material
 	layer.add_child(retro_overlay)
 
-	# Touch Controls Pro: analógico dinâmico com isolamento por índice multitouch.
-	mobile_joystick = Control.new()
-	mobile_joystick.name = "VirtualJoystickPro"
-	mobile_joystick.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	mobile_joystick.position = Vector2.ZERO
-	mobile_joystick.size = Vector2(164, 164)
-	mobile_joystick.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	mobile_joystick.set_script(MOBILE_JOYSTICK_SCRIPT)
-	mobile_joystick.set("mode", 1) # DYNAMIC
-	mobile_joystick.set("clamp_zone_radius", joystick_radius)
-	mobile_joystick.set("deadzone_radius", 10.0)
-	mobile_joystick.set("action_down", &"move_back")
-	layer.add_child(mobile_joystick)
-
-	var joystick_base_visual := Panel.new()
-	joystick_base_visual.name = "Base"
-	joystick_base_visual.size = Vector2(164, 164)
-	joystick_base_visual.position = Vector2.ZERO
-	joystick_base_visual.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Analógico FIXO no canto inferior esquerdo. O controle é processado aqui,
+	# sem depender do addon, para evitar conflito de áreas e falhas de multitouch.
+	joystick_base = Panel.new()
+	joystick_base.name = "JoystickBase"
+	joystick_base.size = Vector2(154, 154)
+	joystick_base.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var base_style := StyleBoxFlat.new()
-	base_style.bg_color = Color(0.035, 0.055, 0.075, 0.55)
-	base_style.corner_radius_top_left = 82
-	base_style.corner_radius_top_right = 82
-	base_style.corner_radius_bottom_left = 82
-	base_style.corner_radius_bottom_right = 82
-	base_style.border_width_left = 2
-	base_style.border_width_top = 2
-	base_style.border_width_right = 2
-	base_style.border_width_bottom = 2
-	base_style.border_color = Color(0.35, 0.82, 0.94, 0.72)
-	joystick_base_visual.add_theme_stylebox_override("panel", base_style)
-	mobile_joystick.add_child(joystick_base_visual)
+	base_style.bg_color = Color(0.025, 0.045, 0.065, 0.72)
+	base_style.corner_radius_top_left = 77
+	base_style.corner_radius_top_right = 77
+	base_style.corner_radius_bottom_left = 77
+	base_style.corner_radius_bottom_right = 77
+	base_style.border_width_left = 3
+	base_style.border_width_top = 3
+	base_style.border_width_right = 3
+	base_style.border_width_bottom = 3
+	base_style.border_color = Color(0.18, 0.78, 0.95, 0.92)
+	base_style.shadow_color = Color(0.0, 0.55, 0.85, 0.28)
+	base_style.shadow_size = 10
+	joystick_base.add_theme_stylebox_override("panel", base_style)
+	layer.add_child(joystick_base)
 
-	var joystick_tip_visual := Panel.new()
-	joystick_tip_visual.name = "Tip"
-	joystick_tip_visual.size = Vector2(66, 66)
-	joystick_tip_visual.position = Vector2(49, 49)
-	joystick_tip_visual.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var tip_style := StyleBoxFlat.new()
-	tip_style.bg_color = Color(0.78, 0.94, 1.0, 0.92)
-	tip_style.corner_radius_top_left = 33
-	tip_style.corner_radius_top_right = 33
-	tip_style.corner_radius_bottom_left = 33
-	tip_style.corner_radius_bottom_right = 33
-	joystick_tip_visual.add_theme_stylebox_override("panel", tip_style)
-	joystick_base_visual.add_child(joystick_tip_visual)
-
+	joystick_knob = Panel.new()
+	joystick_knob.name = "JoystickKnob"
+	joystick_knob.size = Vector2(62, 62)
+	joystick_knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var knob_style := StyleBoxFlat.new()
+	knob_style.bg_color = Color(0.72, 0.94, 1.0, 0.96)
+	knob_style.corner_radius_top_left = 31
+	knob_style.corner_radius_top_right = 31
+	knob_style.corner_radius_bottom_left = 31
+	knob_style.corner_radius_bottom_right = 31
+	knob_style.border_width_left = 2
+	knob_style.border_width_top = 2
+	knob_style.border_width_right = 2
+	knob_style.border_width_bottom = 2
+	knob_style.border_color = Color(0.12, 0.68, 0.9, 1.0)
+	knob_style.shadow_color = Color(0.0, 0.45, 0.8, 0.35)
+	knob_style.shadow_size = 8
+	joystick_knob.add_theme_stylebox_override("panel", knob_style)
+	joystick_base.add_child(joystick_knob)
+	joystick_radius = 47.0
+	
 	# Arrastar o lado direito da tela controla a câmera.
 	var camera_hint := Label.new()
 	camera_hint.text = "DESLIZE PARA MOVER A CÂMERA"
@@ -545,36 +541,36 @@ func _create_mobile_controls() -> void:
 
 	var morph_button := Button.new()
 	morph_button.text = "ABSORVER /\nTRANSFORMAR"
-	morph_button.custom_minimum_size = Vector2(156, 64)
+	morph_button.custom_minimum_size = Vector2(142, 60)
 	morph_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	morph_button.position = Vector2(-174, -82)
+	morph_button.position = Vector2(-158, -82)
 	morph_button.add_theme_font_size_override("font_size", 14)
 	morph_button.pressed.connect(_on_morph_pressed)
 	layer.add_child(morph_button)
 
 	var skin_button := Button.new()
 	skin_button.text = "TROCAR SKIN"
-	skin_button.custom_minimum_size = Vector2(132, 42)
+	skin_button.custom_minimum_size = Vector2(126, 42)
 	skin_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	skin_button.position = Vector2(-158, -194)
+	skin_button.position = Vector2(-142, -192)
 	skin_button.add_theme_font_size_override("font_size", 12)
 	skin_button.pressed.connect(_on_skin_pressed)
 	layer.add_child(skin_button)
 
 	var form_button := Button.new()
 	form_button.text = "CICLAR FORMA"
-	form_button.custom_minimum_size = Vector2(144, 42)
+	form_button.custom_minimum_size = Vector2(126, 42)
 	form_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	form_button.position = Vector2(-166, -246)
+	form_button.position = Vector2(-142, -244)
 	form_button.add_theme_font_size_override("font_size", 12)
 	form_button.pressed.connect(_on_form_pressed)
 	layer.add_child(form_button)
 
 	var dissolve_button := Button.new()
 	dissolve_button.text = "ESPALHAR BLOCOS"
-	dissolve_button.custom_minimum_size = Vector2(144, 48)
+	dissolve_button.custom_minimum_size = Vector2(142, 46)
 	dissolve_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	dissolve_button.position = Vector2(-166, -142)
+	dissolve_button.position = Vector2(-158, -142)
 	dissolve_button.add_theme_font_size_override("font_size", 12)
 	dissolve_button.pressed.connect(_on_dissolve_pressed)
 	layer.add_child(dissolve_button)
@@ -611,22 +607,32 @@ func _update_joystick_default_position() -> void:
 	if not is_instance_valid(joystick_base):
 		return
 	var screen_size: Vector2 = get_viewport().get_visible_rect().size
-	joystick_default_position = Vector2(26.0, maxf(0.0, screen_size.y - joystick_base.size.y - 26.0))
-	joystick_base.position = joystick_default_position
+	joystick_base.position = Vector2(22.0, maxf(18.0, screen_size.y - joystick_base.size.y - 26.0))
+	joystick_default_position = joystick_base.position
+	if is_instance_valid(joystick_knob):
+		joystick_knob.position = (joystick_base.size - joystick_knob.size) * 0.5
 
 func _input(event: InputEvent) -> void:
 	var screen_size: Vector2 = get_viewport().get_visible_rect().size
 	if event is InputEventScreenTouch:
 		if event.pressed:
-			# O joystick dinâmico captura o lado esquerdo. A câmera só recebe toques à direita.
-			var action_area: bool = event.position.y > screen_size.y * 0.68
-			if event.position.x > screen_size.x * 0.62 and not action_area and camera_finger == -1:
+			# Esquerda inferior = movimento; direita superior = câmera.
+			if event.position.x < screen_size.x * 0.52 and event.position.y > screen_size.y * 0.38 and joystick_finger == -1:
+				joystick_finger = event.index
+				_update_joystick(event.position)
+			elif event.position.x > screen_size.x * 0.52 and event.position.y < screen_size.y * 0.70 and camera_finger == -1:
 				camera_finger = event.index
 				camera_last_position = event.position
-		elif event.index == camera_finger:
-			camera_finger = -1
+		else:
+			if event.index == joystick_finger:
+				joystick_finger = -1
+				_reset_joystick()
+			elif event.index == camera_finger:
+				camera_finger = -1
 	elif event is InputEventScreenDrag:
-		if event.index == camera_finger:
+		if event.index == joystick_finger:
+			_update_joystick(event.position)
+		elif event.index == camera_finger:
 			_rotate_camera(event.position - camera_last_position)
 			camera_last_position = event.position
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
@@ -640,36 +646,34 @@ func _input(event: InputEvent) -> void:
 		camera_last_position = event.position
 
 func _update_joystick(screen_position: Vector2) -> void:
-	if not is_instance_valid(joystick_base):
+	if not is_instance_valid(joystick_base) or not is_instance_valid(joystick_knob):
 		return
-	var center: Vector2 = joystick_base.position + joystick_base.size * 0.5
+	var center: Vector2 = joystick_base.global_position + joystick_base.size * 0.5
 	var offset: Vector2 = screen_position - center
-	var radius := joystick_radius
-	if offset.length() > radius:
-		offset = offset.normalized() * radius
-	joystick_knob.position = joystick_base.size * 0.5 - joystick_knob.size * 0.5 + offset
-	var strength: Vector2 = offset / radius
-	# Zona morta pequena evita passos involuntários; a curva mantém precisão perto do centro.
+	if offset.length() > joystick_radius:
+		offset = offset.normalized() * joystick_radius
+	joystick_knob.position = (joystick_base.size - joystick_knob.size) * 0.5 + offset
+	var strength: Vector2 = offset / joystick_radius
 	var magnitude: float = strength.length()
-	if magnitude < 0.08:
+	if magnitude < 0.10:
 		strength = Vector2.ZERO
 	else:
-		var curved_magnitude: float = pow(inverse_lerp(0.08, 1.0, minf(magnitude, 1.0)), 1.08)
-		strength = strength.normalized() * curved_magnitude
+		var curved: float = pow(inverse_lerp(0.10, 1.0, minf(magnitude, 1.0)), 1.05)
+		strength = strength.normalized() * curved
 	_set_move_action("move_right", maxf(strength.x, 0.0))
 	_set_move_action("move_left", maxf(-strength.x, 0.0))
 	_set_move_action("move_back", maxf(strength.y, 0.0))
 	_set_move_action("move_forward", maxf(-strength.y, 0.0))
 
 func _set_move_action(action: String, strength: float) -> void:
-	if strength > 0.08:
+	if strength > 0.04:
 		Input.action_press(action, strength)
 	else:
 		Input.action_release(action)
 
 func _reset_joystick() -> void:
-	if is_instance_valid(joystick_knob):
-		joystick_knob.position = joystick_base.size * 0.5 - joystick_knob.size * 0.5
+	if is_instance_valid(joystick_knob) and is_instance_valid(joystick_base):
+		joystick_knob.position = (joystick_base.size - joystick_knob.size) * 0.5
 	if is_instance_valid(joystick_base):
 		joystick_base.position = joystick_default_position
 	for action in ["move_left", "move_right", "move_forward", "move_back"]:

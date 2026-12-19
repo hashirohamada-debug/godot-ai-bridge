@@ -16,9 +16,6 @@ var joystick_radius := 66.0
 func _ready() -> void:
 	_setup_environment()
 	_create_ground()
-	_create_water()
-	_create_trees()
-	_create_animals()
 	_create_car()
 	_create_player()
 	_create_mobile_controls()
@@ -96,7 +93,6 @@ func _create_ground() -> void:
 	ground.material_override = material
 	ground.position.y = -0.08
 	add_child(ground)
-	_create_ground_scatter()
 	var floor_body := StaticBody3D.new()
 	var collision := CollisionShape3D.new()
 	var shape := BoxShape3D.new()

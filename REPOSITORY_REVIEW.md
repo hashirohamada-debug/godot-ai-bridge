@@ -1,6 +1,6 @@
 # Revisão técnica de repositórios — BIO//ARENA
 
-Este documento separa referências avaliadas de dependências realmente incorporadas. Não significa que um repositório externo inteiro tenha sido clonado.
+Este documento separa referências avaliadas de dependências realmente incorporadas. Os repositórios externos foram pesquisados e avaliados; não foram clonados integralmente para dentro do projeto.
 
 ## Decisões de integração
 
@@ -12,6 +12,9 @@ Este documento separa referências avaliadas de dependências realmente incorpor
 | Customização de personagem | https://github.com/LordVasilescu/character-customizer-godot | Não copiar: o README declara todos os direitos reservados. Usar apenas como referência conceitual de catálogo data-driven. |
 | Joystick Android | https://github.com/ElVrallan/touch_controls_pro | Código MPL-2.0 já estava espelhado nesta ponte. A implementação atual mantém controles próprios com índices de toque independentes; o addon fica fora do manifesto ativo até integração e teste no Android. |
 | Joystick alternativo | https://github.com/Repechul/Virtual-Joystick-DX | Não incorporar sem validar licença, API e compatibilidade com o projeto atual. |
+| Multiplayer 3D | https://github.com/devmoreir4/godot-3d-multiplayer-template | Referência para sessões, inventário e personagens; não copiado ainda. A arena atual usa bots locais, não rede online. |
+| Multiplayer autoritativo | https://github.com/CodingQuests/godot-multiplayer-starter | Referência prioritária para servidor autoritativo, previsão do cliente e reconciliação; ainda precisa de integração e servidor. |
+| Personagem/controle 3D | https://github.com/MacdonaldRobinson/godot4-3d-characters | Referência de controle e joystick; não substituir o player atual sem testes de compatibilidade.
 | Pooling | addon FastPool que estava nesta ponte | Substituído por pooling simples e específico dos orbes no gameplay; não é dependência ativa. |
 | Pós-processamento | VesperaFX que estava nesta ponte | Fora do escopo visual atual; não carregar shaders de pixelização/dithering sem decisão de direção artística. |
 | Salvamento | SaveKit que estava nesta ponte | A progressão atual usa ConfigFile nativo em user://; plugin extra não é necessário. |
@@ -33,6 +36,12 @@ Este documento separa referências avaliadas de dependências realmente incorpor
 3. Importar somente o módulo necessário, nunca substituir o projeto inteiro.
 4. Não duplicar controles, câmeras, InputMap ou sistemas de movimento existentes.
 5. Testar no Android antes de manter no manifesto ativo.
+
+## Pendências reais (não fingir que estão prontas)
+
+- Multiplayer online real com servidor autoritativo, salas e reconexão.
+- Importar modelos/skins externos com licença verificada, rig e animações compatíveis com a criatura simbionte.
+- Teste real de joystick, câmera, desempenho, importação de textura e compilação no Android.
 
 ## Limitação de validação
 

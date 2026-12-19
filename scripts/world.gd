@@ -329,15 +329,15 @@ func _create_mobile_controls() -> void:
 	hud_score = _make_label(layer, "MASSA  0", Vector2(18, 43), Vector2(170, 26), HORIZONTAL_ALIGNMENT_LEFT, 14, Color("#65f0db"))
 	hud_level = _make_label(layer, "NÍVEL 1   •   0 / 48 XP", Vector2(18, 68), Vector2(230, 24), HORIZONTAL_ALIGNMENT_LEFT, 12, Color("#d6e7f1"))
 	hud_target = _make_label(layer, "COLETE BIO-ORbes", Vector2(18, 96), Vector2(270, 24), HORIZONTAL_ALIGNMENT_LEFT, 11, Color("#b8d0dc"))
-	_make_touch_button(layer, "PULAR", Vector2(-105, -205), Vector2(88, 46), Color("#57b9ff"), Callable())
-	_make_touch_button(layer, "CORRER", Vector2(-205, -145), Vector2(88, 42), Color("#e6a64d"), Callable())
-	_make_touch_button(layer, "FORMA", Vector2(-105, -145), Vector2(88, 42), Color("#9e83ff"), _on_form_pressed)
-	_make_touch_button(layer, "SKIN", Vector2(-205, -95), Vector2(88, 42), Color("#49d8b9"), _on_skin_pressed)
-	_make_touch_button(layer, "ABSORVER", Vector2(-105, -95), Vector2(88, 42), Color("#55dca0"), _on_absorb_pressed)
-	dissolve_button = _make_touch_button(layer, "METAMORFOSE", Vector2(-205, -45), Vector2(188, 38), Color("#d77fff"), _on_morph_pressed)
+	_make_touch_button(layer, "PULAR", Vector2(-105, 112), Vector2(88, 46), Color("#57b9ff"), Callable())
+	_make_touch_button(layer, "CORRER", Vector2(-205, 112), Vector2(88, 42), Color("#e6a64d"), Callable())
+	_make_touch_button(layer, "FORMA", Vector2(-105, 162), Vector2(88, 42), Color("#9e83ff"), _on_form_pressed)
+	_make_touch_button(layer, "SKIN", Vector2(-205, 162), Vector2(88, 42), Color("#49d8b9"), _on_skin_pressed)
+	_make_touch_button(layer, "ABSORVER", Vector2(-105, 212), Vector2(88, 42), Color("#55dca0"), _on_absorb_pressed)
+	dissolve_button = _make_touch_button(layer, "METAMORFOSE", Vector2(-205, 262), Vector2(188, 38), Color("#d77fff"), _on_morph_pressed)
 	_update_touch_positions()
 
-func _make_label(layer: CanvasLayer, value: String, pos: Vector2, min_size: Vector2, align: HorizontalAlignment, font_size: int, color: Color) -> Label:
+func _make_label(layer: CanvasLayer, value: String, pos: Vector2, min_size: Vector2, align: int, font_size: int, color: Color) -> Label:
 	var label := Label.new()
 	label.text = value
 	label.position = pos
@@ -382,7 +382,7 @@ func _make_touch_button(layer: CanvasLayer, caption: String, offset: Vector2, si
 	button.custom_minimum_size = size
 	button.size = size
 	button.position = offset
-	button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	button.position = offset
 	button.focus_mode = Control.FOCUS_NONE
 	button.add_theme_font_size_override("font_size", 10)

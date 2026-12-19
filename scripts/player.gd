@@ -52,14 +52,14 @@ func _physics_process(delta: float) -> void:
 
 	# Use apenas o yaw da câmera para que inclinar a câmera não distorça a direção.
 	var camera_basis := camera_pivot.global_transform.basis
-	var camera_forward := -camera_basis.z
+	var camera_forward: Vector3 = -camera_basis.z
 	camera_forward.y = 0.0
 	camera_forward = camera_forward.normalized()
-	var camera_right := camera_basis.x
+	var camera_right: Vector3 = camera_basis.x
 	camera_right.y = 0.0
 	camera_right = camera_right.normalized()
-	var move_direction := (camera_right * input_vector.x - camera_forward * input_vector.y).normalized()
-	var has_input := input_vector.length() > 0.10 and move_direction.length() > 0.01
+	var move_direction: Vector3 = (camera_right * input_vector.x - camera_forward * input_vector.y).normalized()
+	var has_input: bool = input_vector.length() > 0.10 and move_direction.length() > 0.01
 	var acceleration := GROUND_ACCELERATION if is_on_floor() else AIR_ACCELERATION
 
 	if has_input:
@@ -67,7 +67,7 @@ func _physics_process(delta: float) -> void:
 		velocity.x = move_toward(velocity.x, target_velocity.x, acceleration * delta)
 		velocity.z = move_toward(velocity.z, target_velocity.z, acceleration * delta)
 		if not morphing and not dissolved:
-			var target_angle := atan2(move_direction.x, move_direction.z)
+			var target_angle: float = atan2(move_direction.x, move_direction.z)
 			rotation.y = lerp_angle(rotation.y, target_angle, TURN_SPEED * delta)
 	else:
 		var braking := GROUND_DECELERATION if is_on_floor() else AIR_ACCELERATION
@@ -309,7 +309,7 @@ func _sample_mesh_shape(object_root: Node3D) -> Array[Vector3]:
 		if mesh_node.mesh == null:
 			continue
 		for surface in range(mesh_node.mesh.get_surface_count()):
-			var arrays := mesh_node.mesh.surface_get_arrays(surface)
+			var arrays: Array = mesh_node.mesh.surface_get_arrays(surface)
 			if arrays.is_empty() or arrays[Mesh.ARRAY_VERTEX] == null:
 				continue
 			var surface_vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
@@ -317,11 +317,11 @@ func _sample_mesh_shape(object_root: Node3D) -> Array[Vector3]:
 				vertices.append(global_transform.affine_inverse() * (mesh_node.global_transform * v))
 	if vertices.size() < 3:
 		return []
-	var center := Vector3.ZERO
+	var center: Vector3 = Vector3.ZERO
 	for v in vertices:
 		center += v
 	center /= float(vertices.size())
-	var max_extent := 0.001
+	var max_extent: float = 0.001
 	for v in vertices:
 		var offset := v - center
 		max_extent = maxf(max_extent, maxf(absf(offset.x), maxf(absf(offset.y), absf(offset.z))))
@@ -380,7 +380,7 @@ func _apply_collision_for_current_form() -> void:
 	if collision_node == null:
 		return
 	if custom_object_active and not custom_object_positions.is_empty():
-		var bounds := AABB(custom_object_positions[0], Vector3.ZERO)
+		var bounds: AABB = AABB(custom_object_positions[0], Vector3.ZERO)
 		for point in custom_object_positions:
 			bounds = bounds.expand(point)
 		var custom_box := BoxShape3D.new()

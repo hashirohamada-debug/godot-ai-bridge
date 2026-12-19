@@ -365,7 +365,7 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if event.pressed:
 			# Zona inferior direita fica reservada aos botões; não gira a câmera ao tocar neles.
-			var on_action_area := event.position.x > screen_size.x * 0.58 and event.position.y > screen_size.y * 0.70
+			var on_action_area: bool = (event.position.x > screen_size.x * 0.58) and (event.position.y > screen_size.y * 0.70)
 			if event.position.x < screen_size.x * 0.48 and event.position.y > screen_size.y * 0.48 and joystick_finger == -1:
 				joystick_finger = event.index
 				_update_joystick(event.position)

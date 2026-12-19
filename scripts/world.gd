@@ -85,6 +85,33 @@ func _physics_process(delta: float) -> void:
 			bot.position += direction.normalized() * speed * delta
 			bot.look_at(Vector3(target.x, bot.position.y, target.z), Vector3.UP)
 		bot.position.y = 0.05 + sin(Time.get_ticks_msec() * 0.003 + phase) * 0.08
+		var rival_distance := player_ref.global_position.distance_to(bot.global_position)
+		if rival_distance < _player_radius() + 0.85:
+			var rival_level := int(bot.get_meta("level", 1))
+			if player_level >= rival_level:
+				var reward := rival_level * 18
+				score += reward
+				_add_xp(reward)
+				var angle := rng.randf_range(0.0, TAU)
+				var radius := rng.randf_range(24.0, ARENA_RADIUS - 8.0)
+				bot.position = Vector3(cos(angle) * radius, 0.0, sin(angle) * radius)
+				bot.set_meta("level", rng.randi_range(1, maxi(2, player_level + 2)))
+				bot.set_meta("phase", angle)
+				var rival_visual := bot.get_child(0) as MeshInstance3D
+				if is_instance_valid(rival_visual):
+					var rival_scale := 0.72 + float(int(bot.get_meta("level"))) * 0.055
+					rival_visual.scale = Vector3.ONE * rival_scale
+				if is_instance_valid(hud_target):
+					hud_target.text = "RIVAL ABSORVIDO  +%d MASSA" % reward
+			else:
+				var escape := player_ref.global_position - bot.global_position
+				escape.y = 0.0
+				if escape.length_squared() > 0.001:
+					escape = escape.normalized()
+					player_ref.velocity.x += escape.x * 7.0
+					player_ref.velocity.z += escape.z * 7.0
+				if is_instance_valid(hud_target):
+					hud_target.text = "RIVAL MAIOR! FUJA E COLETE ORBES"
 	_update_hud()
 
 func _setup_input_map() -> void:
@@ -232,6 +259,11 @@ func _collect_pellet(pellet: Node3D) -> void:
 	pellets.erase(pellet)
 	pellet.queue_free()
 	score += gained
+	_add_xp(gained)
+	_spawn_pellet()
+	_update_hud()
+
+func _add_xp(gained: int) -> void:
 	xp += gained
 	while xp >= xp_next:
 		xp -= xp_next
@@ -241,8 +273,6 @@ func _collect_pellet(pellet: Node3D) -> void:
 			player_ref.call("set_growth_level", player_level)
 			player_ref.call("play_absorb_feedback")
 		_spawn_level_burst()
-	_spawn_pellet()
-	_update_hud()
 
 func _spawn_level_burst() -> void:
 	if not is_instance_valid(player_ref):

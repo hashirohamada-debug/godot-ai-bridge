@@ -52,7 +52,7 @@ func _process(delta: float) -> void:
 			item.rotation.y += delta * 0.18
 			var bob := float(item.get_meta("bob", 0.0))
 			item.position.y = bob + sin(tick * 1.8 + float(i)) * 0.035
-			var distance := player_ref.global_position.distance_to(item.global_position)
+			var distance: float = player_ref.global_position.distance_to(item.global_position)
 			if distance < nearest_distance:
 				nearest_distance = distance
 				nearest_absorbable = item

@@ -404,18 +404,20 @@ func _input(event: InputEvent) -> void:
 	var screen_size := get_viewport().get_visible_rect().size
 	if event is InputEventScreenTouch:
 		if event.pressed:
-			# Zona inferior direita fica reservada aos botões; não gira a câmera ao tocar neles.
-			var on_action_area: bool = (event.position.x > screen_size.x * 0.58) and (event.position.y > screen_size.y * 0.70)
-			if event.position.x < screen_size.x * 0.52 and joystick_finger == -1:
-				joystick_finger = event.index
-				# Analógico flutuante: posiciona usando coordenadas locais da tela.
-				var half_size := joystick_base.size * 0.5
-				var desired := event.position - half_size
-				var max_x := maxf(0.0, screen_size.x * 0.52 - joystick_base.size.x)
-				var max_y := maxf(0.0, screen_size.y - joystick_base.size.y)
-				joystick_base.position = Vector2(clampf(desired.x, 0.0, max_x), clampf(desired.y, 0.0, max_y))
-				_update_joystick(event.position)
-			elif event.position.x >= screen_size.x * 0.52 and not on_action_area and camera_finger == -1:
+			# O lado esquerdo inteiro pertence ao analógico; nunca inicia rotação da câmera.
+			var joystick_rect := joystick_base.get_global_rect() if is_instance_valid(joystick_base) else Rect2()
+			var starts_on_left := event.position.x < screen_size.x * 0.60 or joystick_rect.has_point(event.position)
+			var on_action_area: bool = (event.position.x > screen_size.x * 0.60) and (event.position.y > screen_size.y * 0.68)
+			if starts_on_left:
+				if joystick_finger == -1:
+					joystick_finger = event.index
+					var half_size := joystick_base.size * 0.5
+					var desired := event.position - half_size
+					var max_x := maxf(0.0, screen_size.x * 0.60 - joystick_base.size.x)
+					var max_y := maxf(0.0, screen_size.y - joystick_base.size.y)
+					joystick_base.position = Vector2(clampf(desired.x, 0.0, max_x), clampf(desired.y, 0.0, max_y))
+					_update_joystick(event.position)
+			elif event.position.x > screen_size.x * 0.62 and not on_action_area and camera_finger == -1:
 				camera_finger = event.index
 				camera_last_position = event.position
 		else:
@@ -427,6 +429,7 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventScreenDrag:
 		if event.index == joystick_finger:
 			_update_joystick(event.position)
+			return
 		elif event.index == camera_finger:
 			_rotate_camera(event.position - camera_last_position)
 			camera_last_position = event.position

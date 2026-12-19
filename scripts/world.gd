@@ -20,26 +20,43 @@ var mission_label: Label
 var extraction_ring: MeshInstance3D
 var shard_nodes: Array[Node3D] = []
 var extraction_open: bool = false
+var absorb_nodes: Array[Node3D] = []
+var player_level: int = 1
+var player_xp: int = 0
+var xp_to_next: int = 40
+var progression_label: Label
+var target_label: Label
+var nearest_absorbable: Node3D
+var nearest_distance: float = INF
 
 func _ready() -> void:
 	_setup_environment()
 	_create_ground()
-	_create_arena_boundaries()
-	_create_car()
 	_create_player()
+	_create_open_world()
+	_create_absorbables()
 	_create_mobile_controls()
-	_create_shards()
-	_create_extraction_portal()
 	_apply_retro_3d_style()
 	_update_joystick_default_position()
 
 func _process(delta: float) -> void:
 	var tick: float = float(Time.get_ticks_msec()) * 0.001
-	for i in range(shard_nodes.size()):
-		var shard: Node3D = shard_nodes[i]
-		if is_instance_valid(shard):
-			shard.rotation.y += delta * 1.1
-			shard.position.y = 0.08 + sin(tick * 2.2 + float(i) * 2.1) * 0.12
+	nearest_absorbable = null
+	nearest_distance = INF
+	if is_instance_valid(player_ref):
+		for i in range(absorb_nodes.size() - 1, -1, -1):
+			var item := absorb_nodes[i]
+			if not is_instance_valid(item):
+				absorb_nodes.remove_at(i)
+				continue
+			item.rotation.y += delta * 0.18
+			var bob := float(item.get_meta("bob", 0.0))
+			item.position.y = bob + sin(tick * 1.8 + float(i)) * 0.035
+			var distance := player_ref.global_position.distance_to(item.global_position)
+			if distance < nearest_distance:
+				nearest_distance = distance
+				nearest_absorbable = item
+	_update_absorption_hud()
 
 func _setup_environment() -> void:
 	var environment := WorldEnvironment.new()
@@ -98,7 +115,7 @@ func _collect_visual_nodes(node: Node, output: Array[Node]) -> void:
 func _create_ground() -> void:
 	var ground := MeshInstance3D.new()
 	var mesh := PlaneMesh.new()
-	mesh.size = Vector2(64, 64)
+	mesh.size = Vector2(1200, 1200)
 	mesh.subdivide_width = 48
 	mesh.subdivide_depth = 48
 	ground.mesh = mesh
@@ -115,7 +132,7 @@ func _create_ground() -> void:
 	var floor_body := StaticBody3D.new()
 	var collision := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
-	shape.size = Vector3(64, 0.2, 64)
+	shape.size = Vector3(1200, 0.2, 1200)
 	collision.shape = shape
 	collision.position.y = -0.1
 	floor_body.add_child(collision)
@@ -409,6 +426,160 @@ func _on_extraction_body_entered(body: Node3D) -> void:
 		if is_instance_valid(mission_label):
 			mission_label.text = "EXTRAÇÃO BLOQUEADA — faltam núcleos"
 
+
+func _create_open_world() -> void:
+	# Mapa amplo sem muralhas: clareiras, bosque, lago e marcos distantes.
+	_create_water()
+	_create_trees()
+	_create_animals()
+	_create_ground_scatter()
+	_create_car()
+	var ridge_material := StandardMaterial3D.new()
+	ridge_material.albedo_color = Color(0.22, 0.27, 0.25)
+	ridge_material.roughness = 1.0
+	for i in range(18):
+		var ridge := MeshInstance3D.new()
+		var rock := SphereMesh.new()
+		rock.radius = 7.0 + float(i % 5) * 2.2
+		rock.height = rock.radius * 1.25
+		ridge.mesh = rock
+		ridge.scale = Vector3(1.8, 0.9, 1.1)
+		ridge.position = Vector3(float((i * 137) % 900) - 450.0, rock.radius * 0.45 - 1.0, float((i * 211) % 900) - 450.0)
+		ridge.material_override = ridge_material
+		ridge.name = "Montanha_Distante_%02d" % i
+		add_child(ridge)
+
+func _create_absorbables() -> void:
+	# Objetos organizados por tamanho; cada região oferece uma progressão de escala.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 740219
+	var tiers := [
+		{"name":"FRAGMENTO", "tier":1, "xp":8, "count":44, "radius":0.20, "color":Color(0.42,0.68,0.78)},
+		{"name":"PEDRA", "tier":2, "xp":18, "count":34, "radius":0.48, "color":Color(0.48,0.49,0.43)},
+		{"name":"ARBUSTO", "tier":3, "xp":32, "count":25, "radius":0.82, "color":Color(0.18,0.48,0.20)},
+		{"name":"ÁRVORE", "tier":4, "xp":55, "count":18, "radius":1.65, "color":Color(0.12,0.34,0.16)},
+		{"name":"ROCHA GIGANTE", "tier":5, "xp":90, "count":12, "radius":3.2, "color":Color(0.36,0.39,0.38)},
+		{"name":"ESTRUTURA", "tier":6, "xp":150, "count":7, "radius":5.0, "color":Color(0.45,0.34,0.23)}
+	]
+	for tier_data in tiers:
+		for i in range(int(tier_data["count"])):
+			var item := Node3D.new()
+			item.name = "%s_T%d_%02d" % [tier_data["name"], int(tier_data["tier"]), i]
+			var angle := rng.randf_range(0.0, TAU)
+			var distance := rng.randf_range(12.0, 390.0)
+			item.position = Vector3(cos(angle) * distance, 0.0, sin(angle) * distance)
+			item.set_meta("tier", int(tier_data["tier"]))
+			item.set_meta("xp", int(tier_data["xp"]))
+			item.set_meta("display_name", str(tier_data["name"]))
+			item.set_meta("bob", 0.04 if int(tier_data["tier"]) <= 2 else 0.0)
+			var visual := MeshInstance3D.new()
+			var material := StandardMaterial3D.new()
+			material.albedo_color = tier_data["color"]
+			material.roughness = 0.94
+			visual.material_override = material
+			match int(tier_data["tier"]):
+				1:
+					var mesh := BoxMesh.new()
+					mesh.size = Vector3.ONE * 0.38
+					visual.mesh = mesh
+					visual.rotation_degrees = Vector3(18, 24, 12)
+				2:
+					var mesh := SphereMesh.new()
+					mesh.radius = 0.48
+					mesh.height = 0.86
+					visual.mesh = mesh
+					visual.position.y = 0.45
+				3:
+					var mesh := SphereMesh.new()
+					mesh.radius = 0.82
+					mesh.height = 1.2
+					visual.mesh = mesh
+					visual.scale = Vector3(1.1, 0.8, 1.1)
+					visual.position.y = 0.65
+				4:
+					var trunk := MeshInstance3D.new()
+					var trunk_mesh := CylinderMesh.new()
+					trunk_mesh.top_radius = 0.22
+					trunk_mesh.bottom_radius = 0.38
+					trunk_mesh.height = 2.8
+					trunk.mesh = trunk_mesh
+					trunk.position.y = 1.4
+					trunk.material_override = material
+					item.add_child(trunk)
+					var crown := MeshInstance3D.new()
+					var crown_mesh := SphereMesh.new()
+					crown_mesh.radius = 1.25
+					crown_mesh.height = 2.1
+					crown.mesh = crown_mesh
+					crown.position.y = 3.0
+					crown.material_override = material
+					item.add_child(crown)
+				5:
+					var mesh := SphereMesh.new()
+					mesh.radius = 3.2
+					mesh.height = 4.0
+					visual.mesh = mesh
+					visual.position.y = 1.7
+				6:
+					var mesh := BoxMesh.new()
+					mesh.size = Vector3(5.0, 4.0, 5.0)
+					visual.mesh = mesh
+					visual.position.y = 2.0
+			if visual.mesh != null:
+				item.add_child(visual)
+			add_child(item)
+			absorb_nodes.append(item)
+
+func _update_absorption_hud() -> void:
+	if is_instance_valid(progression_label):
+		progression_label.text = "NÍVEL %d  |  XP %d / %d" % [player_level, player_xp, xp_to_next]
+	if not is_instance_valid(target_label):
+		return
+	if not is_instance_valid(nearest_absorbable):
+		target_label.text = "EXPLORE — encontre algo para absorver"
+		return
+	var item_tier := int(nearest_absorbable.get_meta("tier", 1))
+	var item_name := str(nearest_absorbable.get_meta("display_name", "OBJETO"))
+	var required_level := _required_level_for_tier(item_tier)
+	if nearest_distance > 8.0:
+		target_label.text = "ALVO: %s — aproxime-se" % item_name
+	elif player_level < required_level:
+		target_label.text = "%s BLOQUEADO — requer nível %d" % [item_name, required_level]
+	else:
+		target_label.text = "ALVO: %s — toque em ABSORVER" % item_name
+
+func _required_level_for_tier(tier: int) -> int:
+	return [0, 1, 3, 5, 8, 12, 18][clampi(tier, 0, 6)]
+
+func _try_absorb_nearest() -> void:
+	if not is_instance_valid(nearest_absorbable) or nearest_distance > 8.0:
+		if is_instance_valid(target_label):
+			target_label.text = "CHEGUE MAIS PERTO DE UM OBJETO"
+		return
+	var tier := int(nearest_absorbable.get_meta("tier", 1))
+	var required := _required_level_for_tier(tier)
+	if player_level < required:
+		if is_instance_valid(target_label):
+			target_label.text = "NÍVEL INSUFICIENTE — precisa do nível %d" % required
+		return
+	var gained := int(nearest_absorbable.get_meta("xp", 8))
+	var name := str(nearest_absorbable.get_meta("display_name", "OBJETO"))
+	absorb_nodes.erase(nearest_absorbable)
+	nearest_absorbable.queue_free()
+	player_xp += gained
+	if is_instance_valid(player_ref):
+		player_ref.call("play_absorb_feedback")
+	while player_xp >= xp_to_next:
+		player_xp -= xp_to_next
+		player_level += 1
+		xp_to_next = int(40 + pow(float(player_level), 1.55) * 22.0)
+		if is_instance_valid(player_ref) and player_ref.has_method("set_growth_level"):
+			player_ref.call("set_growth_level", player_level)
+	if is_instance_valid(target_label):
+		target_label.text = "%s ABSORVIDO  +%d XP" % [name, gained]
+	_update_absorption_hud()
+
+
 func _create_car() -> void:
 	var car := Node3D.new()
 	car.position = Vector3(6, 0, -7)
@@ -543,13 +714,13 @@ func _create_mobile_controls() -> void:
 	layer.add_child(camera_hint)
 
 	var morph_button := Button.new()
-	morph_button.text = "ABSORVER /\nTRANSFORMAR"
+	morph_button.text = "ABSORVER"
 	morph_button.custom_minimum_size = Vector2(142, 60)
 	morph_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	morph_button.position = Vector2(-158, -82)
 	morph_button.add_theme_font_size_override("font_size", 13)
 	_style_touch_button(morph_button, Color(0.10, 0.72, 0.92))
-	morph_button.pressed.connect(_on_morph_pressed)
+	morph_button.pressed.connect(_try_absorb_nearest)
 	layer.add_child(morph_button)
 
 	var skin_button := Button.new()
@@ -611,24 +782,24 @@ func _create_mobile_controls() -> void:
 	if is_instance_valid(player_ref):
 		player_ref.set("form_label", title)
 
-	core_label = Label.new()
-	core_label.text = "NÚCLEOS  0 / 3"
-	core_label.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	core_label.position = Vector2(-174, 18)
-	core_label.custom_minimum_size = Vector2(158, 28)
-	core_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	core_label.add_theme_font_size_override("font_size", 16)
-	core_label.add_theme_color_override("font_color", Color(0.45, 0.92, 1.0))
-	layer.add_child(core_label)
+	progression_label = Label.new()
+	progression_label.text = "NÍVEL 1  |  XP 0 / 40"
+	progression_label.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	progression_label.position = Vector2(-230, 18)
+	progression_label.custom_minimum_size = Vector2(212, 28)
+	progression_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	progression_label.add_theme_font_size_override("font_size", 16)
+	progression_label.add_theme_color_override("font_color", Color(0.45, 0.92, 1.0))
+	layer.add_child(progression_label)
 
-	mission_label = Label.new()
-	mission_label.text = "OBJETIVO: absorva os 3 núcleos"
-	mission_label.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	mission_label.position = Vector2(18, 48)
-	mission_label.custom_minimum_size = Vector2(290, 28)
-	mission_label.add_theme_font_size_override("font_size", 13)
-	mission_label.add_theme_color_override("font_color", Color(0.88, 0.93, 0.98))
-	layer.add_child(mission_label)
+	target_label = Label.new()
+	target_label.text = "EXPLORE — encontre algo para absorver"
+	target_label.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	target_label.position = Vector2(18, 48)
+	target_label.custom_minimum_size = Vector2(340, 28)
+	target_label.add_theme_font_size_override("font_size", 13)
+	target_label.add_theme_color_override("font_color", Color(0.88, 0.93, 0.98))
+	layer.add_child(target_label)
 
 
 func _style_touch_button(button: Button, accent: Color) -> void:

@@ -544,7 +544,8 @@ func _create_mobile_controls() -> void:
 	morph_button.custom_minimum_size = Vector2(142, 60)
 	morph_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	morph_button.position = Vector2(-158, -82)
-	morph_button.add_theme_font_size_override("font_size", 14)
+	morph_button.add_theme_font_size_override("font_size", 13)
+	_style_touch_button(morph_button, Color(0.10, 0.72, 0.92))
 	morph_button.pressed.connect(_on_morph_pressed)
 	layer.add_child(morph_button)
 
@@ -553,7 +554,8 @@ func _create_mobile_controls() -> void:
 	skin_button.custom_minimum_size = Vector2(126, 42)
 	skin_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	skin_button.position = Vector2(-142, -192)
-	skin_button.add_theme_font_size_override("font_size", 12)
+	skin_button.add_theme_font_size_override("font_size", 11)
+	_style_touch_button(skin_button, Color(0.18, 0.58, 0.78))
 	skin_button.pressed.connect(_on_skin_pressed)
 	layer.add_child(skin_button)
 
@@ -562,7 +564,8 @@ func _create_mobile_controls() -> void:
 	form_button.custom_minimum_size = Vector2(126, 42)
 	form_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	form_button.position = Vector2(-142, -244)
-	form_button.add_theme_font_size_override("font_size", 12)
+	form_button.add_theme_font_size_override("font_size", 11)
+	_style_touch_button(form_button, Color(0.18, 0.58, 0.78))
 	form_button.pressed.connect(_on_form_pressed)
 	layer.add_child(form_button)
 
@@ -571,7 +574,8 @@ func _create_mobile_controls() -> void:
 	dissolve_button.custom_minimum_size = Vector2(142, 46)
 	dissolve_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	dissolve_button.position = Vector2(-158, -142)
-	dissolve_button.add_theme_font_size_override("font_size", 12)
+	dissolve_button.add_theme_font_size_override("font_size", 11)
+	_style_touch_button(dissolve_button, Color(0.15, 0.78, 0.72))
 	dissolve_button.pressed.connect(_on_dissolve_pressed)
 	layer.add_child(dissolve_button)
 
@@ -602,6 +606,31 @@ func _create_mobile_controls() -> void:
 	mission_label.add_theme_font_size_override("font_size", 13)
 	mission_label.add_theme_color_override("font_color", Color(0.88, 0.93, 0.98))
 	layer.add_child(mission_label)
+
+
+func _style_touch_button(button: Button, accent: Color) -> void:
+	button.add_theme_color_override("font_color", Color(0.91, 0.97, 1.0))
+	button.add_theme_color_override("font_hover_color", Color.WHITE)
+	button.add_theme_color_override("font_pressed_color", Color.WHITE)
+	button.add_theme_color_override("font_focus_color", Color.WHITE)
+	button.add_theme_font_size_override("font_size", 12)
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = Color(0.025, 0.055, 0.085, 0.90)
+	normal.border_color = accent
+	normal.set_border_width_all(2)
+	normal.set_corner_radius_all(14)
+	normal.shadow_color = Color(accent.r, accent.g, accent.b, 0.24)
+	normal.shadow_size = 7
+	var hover := normal.duplicate() as StyleBoxFlat
+	hover.bg_color = Color(0.055, 0.13, 0.18, 0.96)
+	hover.shadow_size = 11
+	var pressed := normal.duplicate() as StyleBoxFlat
+	pressed.bg_color = accent.darkened(0.55)
+	pressed.shadow_size = 2
+	button.add_theme_stylebox_override("normal", normal)
+	button.add_theme_stylebox_override("hover", hover)
+	button.add_theme_stylebox_override("pressed", pressed)
+	button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 
 func _update_joystick_default_position() -> void:
 	if not is_instance_valid(joystick_base):

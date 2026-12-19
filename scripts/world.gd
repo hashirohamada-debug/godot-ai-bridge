@@ -43,7 +43,6 @@ func _create_ground() -> void:
 	ground.material_override = material
 	ground.position.y = -0.08
 	add_child(ground)
-
 	var floor_body := StaticBody3D.new()
 	var collision := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
@@ -171,6 +170,9 @@ func _create_mobile_controls() -> void:
 	_add_key("move_back", KEY_S)
 	_add_key("move_left", KEY_A)
 	_add_key("move_right", KEY_D)
+	if not InputMap.has_action("morph"):
+		InputMap.add_action("morph")
+	_add_key("morph", KEY_M)
 
 	var layer := CanvasLayer.new()
 	add_child(layer)
@@ -187,6 +189,32 @@ func _create_mobile_controls() -> void:
 	_add_control_button(grid, "◀", "move_left")
 	_add_control_button(grid, "▼", "move_back")
 	_add_control_button(grid, "▶", "move_right")
+
+	var morph_button := Button.new()
+	morph_button.text = "TRANSFORMAR"
+	morph_button.custom_minimum_size = Vector2(150, 54)
+	morph_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	morph_button.position = Vector2(-170, -78)
+	morph_button.pressed.connect(_on_morph_pressed)
+	layer.add_child(morph_button)
+
+	var title := Label.new()
+	title.text = "FORMA: HUMANOIDE"
+	title.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	title.position = Vector2(18, 18)
+	title.add_theme_font_size_override("font_size", 18)
+	layer.add_child(title)
+	get_tree().process_frame.connect(func(): _assign_form_label(title), CONNECT_ONE_SHOT)
+
+func _assign_form_label(label: Label) -> void:
+	var player := get_node_or_null("Player")
+	if player:
+		player.form_label = label
+
+func _on_morph_pressed() -> void:
+	var player := get_node_or_null("Player")
+	if player:
+		player.cycle_form()
 
 func _add_key(action: String, key: Key) -> void:
 	var event := InputEventKey.new()

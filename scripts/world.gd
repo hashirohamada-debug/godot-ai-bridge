@@ -1,6 +1,5 @@
 extends Node3D
-## Arena IO em terceira pessoa: preserva o controlador original e adiciona coleta,
-## crescimento, rivais locais, ranking e controles touch independentes.
+## Arena .io 3D: câmera elevada fixa, arena legível, coleta, crescimento, rivais e ranking.
 
 const PLAYER_SCRIPT = preload("res://scripts/player.gd")
 const ARENA_RADIUS := 62.0
@@ -13,14 +12,9 @@ var bots: Array[Node3D] = []
 var pellets: Array[Node3D] = []
 var inactive_pellets: Array[Node3D] = []
 var joystick_finger := -1
-var camera_finger := -1
-var camera_last_position := Vector2.ZERO
 var joystick_base: Panel
 var joystick_knob: Panel
-var camera_base: Panel
-var camera_knob: Panel
 var joystick_default_position := Vector2.ZERO
-var camera_default_position := Vector2.ZERO
 var score := 0
 var player_level := 1
 var xp := 0
@@ -132,30 +126,20 @@ func _setup_input_map() -> void:
 func _setup_environment() -> void:
 	var world_env := WorldEnvironment.new()
 	var env := Environment.new()
-	env.background_mode = Environment.BG_SKY
-	var sky := Sky.new()
-	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color("#10233b")
-	sky_mat.sky_horizon_color = Color("#47718a")
-	sky_mat.ground_bottom_color = Color("#101a20")
-	sky_mat.ground_horizon_color = Color("#253b42")
-	sky.sky_material = sky_mat
-	env.sky = sky
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color("#b8e6d2")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("#9bb7c8")
-	env.ambient_light_energy = 0.72
+	env.ambient_light_color = Color("#f0fff7")
+	env.ambient_light_energy = 0.95
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.fog_enabled = true
-	env.fog_light_color = Color("#294453")
-	env.fog_density = 0.006
-	env.glow_enabled = true
-	env.glow_intensity = 0.28
+	env.fog_enabled = false
+	env.glow_enabled = false
 	world_env.environment = env
 	add_child(world_env)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-48.0, -28.0, 0.0)
-	sun.light_energy = 1.35
-	sun.shadow_enabled = true
+	sun.light_energy = 1.05
+	sun.shadow_enabled = false
 	add_child(sun)
 
 func _mat(color: Color, roughness := 0.82, emission := 0.0) -> StandardMaterial3D:
@@ -176,7 +160,7 @@ func _create_arena() -> void:
 	floor_mesh.height = 1.2
 	floor.mesh = floor_mesh
 	floor.position.y = -0.65
-	arena_material = _mat(Color("#182b35"))
+	arena_material = _mat(Color("#72bd9e"), 0.96)
 	floor.material_override = arena_material
 	add_child(floor)
 	var ring := MeshInstance3D.new()
@@ -185,7 +169,7 @@ func _create_arena() -> void:
 	ring_mesh.outer_radius = ARENA_RADIUS + 0.35
 	ring.mesh = ring_mesh
 	ring.position.y = 0.08
-	ring.material_override = _mat(Color("#25c5d8"), 0.35, 1.2)
+	ring.material_override = _mat(Color("#f7f3a1"), 0.65, 0.18)
 	add_child(ring)
 	var inner_ring := MeshInstance3D.new()
 	var inner_mesh := TorusMesh.new()
@@ -193,7 +177,7 @@ func _create_arena() -> void:
 	inner_mesh.outer_radius = 25.0
 	inner_ring.mesh = inner_mesh
 	inner_ring.position.y = 0.025
-	inner_ring.material_override = _mat(Color("#376d7d"), 0.6, 0.18)
+	inner_ring.material_override = _mat(Color("#4b9f80"), 0.85, 0.0)
 	add_child(inner_ring)
 	# Marcos de arena ajudam a ler escala e direção sem poluir o centro.
 	for i in range(24):
@@ -205,7 +189,7 @@ func _create_arena() -> void:
 		mesh.height = rng.randf_range(2.0, 5.0)
 		pillar.mesh = mesh
 		pillar.position = Vector3(cos(angle) * 56.0, mesh.height * 0.5, sin(angle) * 56.0)
-		pillar.material_override = _mat(Color("#29434d"))
+		pillar.material_override = _mat(Color("#4d927b"), 0.95)
 		add_child(pillar)
 	for i in range(18):
 		var angle := TAU * float(i) / 18.0
@@ -215,7 +199,7 @@ func _create_arena() -> void:
 		marker.mesh = mesh
 		marker.position = Vector3(cos(angle) * 48.0, 0.015, sin(angle) * 48.0)
 		marker.rotation.y = -angle
-		marker.material_override = _mat(Color("#39717c"))
+		marker.material_override = _mat(Color("#d9f1b8"), 0.95)
 		add_child(marker)
 
 func _create_player() -> void:
@@ -400,9 +384,7 @@ func _create_mobile_controls() -> void:
 	layer.layer = 5
 	add_child(layer)
 	joystick_base = _make_joystick(layer, "MoveJoystick", Color("#37d9cf"))
-	camera_base = _make_joystick(layer, "LookJoystick", Color("#8c9dff"))
 	joystick_knob = _make_knob(joystick_base, Color("#d5fffa"))
-	camera_knob = _make_knob(camera_base, Color("#e1e5ff"))
 	var title := Label.new()
 	title.text = "BIO//ARENA"
 	title.position = Vector2(18, 14)
@@ -494,44 +476,19 @@ func _make_touch_button(layer: CanvasLayer, caption: String, offset: Vector2, si
 func _update_touch_positions() -> void:
 	var viewport_size := get_viewport().get_visible_rect().size
 	joystick_base.position = Vector2(22.0, viewport_size.y - 164.0)
-	camera_base.position = Vector2(viewport_size.x - 164.0, viewport_size.y - 164.0)
 	joystick_knob.position = (joystick_base.size - joystick_knob.size) * 0.5
-	camera_knob.position = (camera_base.size - camera_knob.size) * 0.5
 	joystick_default_position = joystick_base.position
-	camera_default_position = camera_base.position
 
 func _unhandled_input(event: InputEvent) -> void:
-	var viewport_size := get_viewport().get_visible_rect().size
 	if event is InputEventScreenTouch:
-		if event.pressed:
-			if event.position.x < viewport_size.x * 0.48 and event.position.y > viewport_size.y * 0.42 and joystick_finger == -1:
-				joystick_finger = event.index
-				_update_move_stick(event.position)
-			elif event.position.x > viewport_size.x * 0.52 and event.position.y > viewport_size.y * 0.38 and camera_finger == -1:
-				camera_finger = event.index
-				camera_last_position = event.position
-				_update_look_stick(event.position)
-		else:
-			if event.index == joystick_finger:
-				joystick_finger = -1
-				_reset_move_stick()
-			if event.index == camera_finger:
-				camera_finger = -1
-				_reset_look_stick()
-	elif event is InputEventScreenDrag:
-		if event.index == joystick_finger:
+		if event.pressed and event.position.x < get_viewport().get_visible_rect().size.x * 0.48 and event.position.y > get_viewport().get_visible_rect().size.y * 0.42 and joystick_finger == -1:
+			joystick_finger = event.index
 			_update_move_stick(event.position)
-		elif event.index == camera_finger:
-			_rotate_camera(event.position - camera_last_position)
-			camera_last_position = event.position
-			_update_look_stick(event.position)
-	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
-		camera_finger = -2 if event.pressed else -1
-		camera_last_position = event.position
-	elif event is InputEventMouseMotion and camera_finger == -2:
-		_rotate_camera(event.position - camera_last_position)
-		camera_last_position = event.position
-
+		elif not event.pressed and event.index == joystick_finger:
+			joystick_finger = -1
+			_reset_move_stick()
+	elif event is InputEventScreenDrag and event.index == joystick_finger:
+		_update_move_stick(event.position)
 func _update_move_stick(position: Vector2) -> void:
 	var center := joystick_base.global_position + joystick_base.size * 0.5
 	var offset := position - center
@@ -556,20 +513,6 @@ func _reset_move_stick() -> void:
 	joystick_knob.position = (joystick_base.size - joystick_knob.size) * 0.5
 	for action in ["move_left", "move_right", "move_forward", "move_back"]:
 		Input.action_release(action)
-
-func _update_look_stick(position: Vector2) -> void:
-	var center := camera_base.global_position + camera_base.size * 0.5
-	var offset := position - center
-	if offset.length() > JOYSTICK_RADIUS:
-		offset = offset.normalized() * JOYSTICK_RADIUS
-	camera_knob.position = (camera_base.size - camera_knob.size) * 0.5 + offset
-
-func _reset_look_stick() -> void:
-	camera_knob.position = (camera_base.size - camera_knob.size) * 0.5
-
-func _rotate_camera(delta_position: Vector2) -> void:
-	if is_instance_valid(player_ref):
-		player_ref.call("rotate_camera", delta_position)
 
 func _add_key(action: String, key: Key) -> void:
 	var input_event := InputEventKey.new()

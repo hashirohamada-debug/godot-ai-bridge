@@ -1,49 +1,48 @@
-# Revisão técnica de repositórios — BIO//ARENA
+# Revisão técnica de repositórios — BIO//ARENA (.io 3D)
 
-Este documento separa referências avaliadas de dependências realmente incorporadas. Os repositórios externos foram pesquisados e avaliados; não foram clonados integralmente para dentro do projeto.
+## Direção definitiva
+O jogo é um .io 3D de arena, não um jogo de plataforma nem uma cópia de Gorilla Tag. A apresentação segue a leitura visual dos .io: câmera elevada fixa, arena aberta e legível, personagens reconhecíveis à distância, cores fortes, HUD enxuto, coleta/crescimento e competição. A criatura simbionte, as skins, tentáculos e metamorfose continuam sendo a identidade original.
 
-## Decisões de integração
+## Mudanças já gravadas na ponte
+- scripts/player.gd: câmera orbital substituída por câmera ortográfica elevada/inclinada, fixa em relação ao mundo e acompanhando o jogador; zoom suave aumenta com o crescimento; movimento usa os eixos da arena.
+- scripts/world.gd: ambiente mais claro e simples, sem fog/glow e sem sombras dinâmicas; piso e marcações com paleta mais legível; controles touch simplificados para um joystick de movimento, sem joystick de câmera.
+- Mantidos: criatura simbionte 3D, skins com silhuetas próprias, tentáculos animados, corrida, salto, absorção, crescimento, bots locais, ranking e salvamento local.
+- Ainda não validado no motor: a ponte GitHub grava os arquivos, mas não executa Godot nem confirma renderização/toque no Android.
 
-| Área | Referência | Decisão |
-|---|---|---|
-| Movimento/câmera 3D | https://github.com/Jeh3no/Godot-Third-Person-Controller | Estudar padrões de aceleração, estados e câmera; não substituir o controlador próprio, pois a movimentação original é requisito do jogo. |
-| Movimento/combate 3D | https://github.com/gdquest-demos/godot-4-3d-third-person-controller | Referência MIT para arquitetura de personagem e feedback; não importar o personagem/cartoon, que não combina com o simbionte. **Correção de licença:** os modelos e texturas do GDQuest estão sob CC-BY-NC-SA 4.0 (não comercial); não podem entrar num jogo comercial. Apenas o código-fonte é MIT. Portanto, não importar os modelos. |
-| Personagens 3D | https://github.com/gdquest-demos/godot-4-3D-Characters | **Não usar os modelos**: licença dos assets CC-BY-NC-SA 4.0, incompatível com lançamento comercial. Código MIT pode ser estudado separadamente. |
-| Customização de personagem | https://github.com/LordVasilescu/character-customizer-godot | Não copiar: o README declara todos os direitos reservados. Usar apenas como referência conceitual de catálogo data-driven. |
-| Joystick Android | https://github.com/ElVrallan/touch_controls_pro | Código MPL-2.0 já estava espelhado nesta ponte. A implementação atual mantém controles próprios com índices de toque independentes; o addon fica fora do manifesto ativo até integração e teste no Android. |
-| Joystick alternativo | https://github.com/Repechul/Virtual-Joystick-DX | Não incorporar sem validar licença, API e compatibilidade com o projeto atual. |
-| Multiplayer 3D | https://github.com/devmoreir4/godot-3d-multiplayer-template | Referência para sessões, inventário e personagens; não copiado ainda. A arena atual usa bots locais, não rede online. |
-| Multiplayer autoritativo | https://github.com/CodingQuests/godot-multiplayer-starter | Referência prioritária para servidor autoritativo, previsão do cliente e reconciliação; ainda precisa de integração e servidor. |
-| Personagem/controle 3D | https://github.com/MacdonaldRobinson/godot4-3d-characters | Referência de controle e joystick; não substituir o player atual sem testes de compatibilidade.
-| Pooling | addon FastPool que estava nesta ponte | Substituído por pooling simples e específico dos orbes no gameplay; não é dependência ativa. |
-| Pós-processamento | VesperaFX que estava nesta ponte | Fora do escopo visual atual; não carregar shaders de pixelização/dithering sem decisão de direção artística. |
-| Salvamento | SaveKit que estava nesta ponte | A progressão atual usa ConfigFile nativo em user://; plugin extra não é necessário. |
-| Destruição voxel / state machine | addons locais anteriores | Não usados no loop atual; não fazem parte do manifesto ativo. |
+## Repositórios e ferramentas avaliados
 
-## Sistemas ativos no projeto
+| Área | Repositório / ferramenta | Uso previsto | Situação / cautela |
+|---|---|---|---|
+| Loop .io e multiplayer | https://github.com/jerryshell/agarust | Estudar massa, sprint com custo, absorção e arquitetura autoritativa Godot 4 + Rust + WebSocket + SQLite. | Referência mais próxima do loop .io. Não copiar o projeto inteiro; avaliar licença e protocolo antes de portar. |
+| Multiplayer Godot 4 | https://github.com/devmoreir4/godot-3d-multiplayer-template | Estudar sessões, sincronização, inventário/equipamentos, skins e servidor dedicado. | Referência para fase multiplayer; validar scripts, licença e compatibilidade Android antes de integrar. |
+| Networking / arena | https://github.com/ezrafrost/multiplayer-game-server | Estudar simulação autoritativa no servidor, UDP e separação cliente/servidor. | Projeto de aprendizado em desenvolvimento; sem previsão de copiar implementação diretamente. |
+| IK 3D | https://github.com/monxa/GodotIK | Alternativa para cadeias de tentáculos e múltiplos effectors. | MIT, mas é GDExtension/C++; binários e build Android precisam ser comprovados. |
+| IK nativo | Godot 4.6+ ChainIK3D / FABRIK3D | Rig de tentáculos sem plugin externo. | Preferência para reduzir dependências e risco no Android. https://godotengine.org/article/inverse-kinematics-returns-to-godot-4-6/ |
+| Animação procedural | https://github.com/Smitner-Studio/tentacle-arm-showcase | FABRIK, restrições de comprimento e onda viajante para tentáculos. | MIT; referência técnica 2D/pixel art, não copiar como solução 3D pronta. |
+| Animação procedural | https://github.com/BaconEggsRL/procedural-animation | Correntes, corpos flexíveis e FABRIK em Godot 4.7. | Avaliar licença antes de portar; referência, não dependência atual. |
+| Shaders estilizados | https://github.com/gdquest-demos/godot-shaders | Toon, outline, dissolve, shockwave e efeitos estilizados. | Biblioteca de referência; escolher shaders individuais e medir custo no Android. |
+| VFX de gosma | https://godotassetlibrary.com/asset/viH5mF/tentacles-vfx | Goo, tentáculos e splashes animados em shader. | Godot 4.7+, recomenda Forward+; licença permite uso no produto mas proíbe redistribuir/vender o pacote isoladamente. |
+| Controller 2D top-down | https://github.com/CodingQuests/godot-top-down-controller | Referência de aceleração, dash, feedback de câmera e squash/stretch. | É 2D e não deve substituir o controller 3D do jogo. |
 
-- Controlador CharacterBody3D original preservado: aceleração, desaceleração, salto, corrida, câmera orbital e animação procedural.
-- Personagem simbionte construído em GDScript, com seis silhuetas de skin, paletas, acessórios exclusivos, textura orgânica procedural, squash/stretch e seis tentáculos segmentados com oscilação animada.
-- Arena IO com coleta, XP, evolução de tamanho, bots, ranking local e limites de arena.
-- Pool reutilizável de orbes para evitar criar/destruir nós a cada coleta.
-- Persistência local de pontuação, nível, XP, skin e forma via ConfigFile.
-- Controles multitouch próprios: stick esquerdo de movimento, gesto/stick direito de câmera e botões de ação.
+## Regras de licença e integração
+- Não usar assets CC-BY-NC-SA em um jogo que possa ser comercializado.
+- Confirmar licença no próprio repositório antes de copiar qualquer código ou asset.
+- Não importar plugins GDExtension/C++ sem confirmar build Android e ABI.
+- Não adicionar plugins de joystick/câmera em paralelo aos controles existentes.
+- Portar somente módulos necessários; manter créditos e avisos exigidos pela licença.
 
-## Critério para adicionar novos repositórios
+## Sistemas ativos
+- CharacterBody3D com aceleração, inércia, corrida, salto e animação procedural.
+- Câmera ortográfica elevada, fixa e com zoom gradual por crescimento.
+- Criatura simbionte, seis skins procedurais, acessórios e tentáculos segmentados.
+- Arena circular, orbes com pooling, XP, níveis, bots locais, ranking e limite de arena.
+- Persistência local via ConfigFile.
+- Um joystick touch para movimento e botões de ação.
 
-1. Godot 4.x compatível (preferência por 4.8).
-2. Licença explícita e adequada para jogo comercial.
-3. Importar somente o módulo necessário, nunca substituir o projeto inteiro.
-4. Não duplicar controles, câmeras, InputMap ou sistemas de movimento existentes.
-5. Testar no Android antes de manter no manifesto ativo.
-
-## Pendências reais (não fingir que estão prontas)
-
-- Multiplayer online real com servidor autoritativo, salas e reconexão.
-- Produzir/importar modelos 3D originais (GLB) com rig próprio, blend shapes e animações autorais; ainda não há pacote de modelos externos binários integrado.
-- Evoluir tentáculos para IK/FABRIK 3D com alvos dinâmicos e criar clipes autorais de idle, corrida, salto, aterrissagem, absorção e transformação.
-- Teste real de joystick, câmera, desempenho, importação de textura e compilação no Android.
-
-## Limitação de validação
-
-As alterações são gravadas pela ponte GitHub. A compilação e o teste de toque/renderização precisam ser confirmados no editor Godot Android; a ponte não executa o motor.
+## Próximas etapas
+1. Validar câmera e controles no Godot Android; ajustar ângulo/zoom e safe areas conforme a tela.
+2. Refazer a leitura visual do player visto de cima: silhueta, orientação da face, proporções e sombra/contorno sem excesso de polígonos.
+3. Trocar bots de órbita previsível por IA de coleta, fuga e perseguição; calibrar crescimento e absorção por massa.
+4. Implementar multiplayer real com autoridade do servidor, interpolação e reconexão; bots locais não contam como multiplayer.
+5. Criar rig GLB original e migrar tentáculos para ChainIK/FABRIK nativo quando houver skeleton.
+6. Medir FPS, draw calls, memória e aquecimento em Android antes de ativar VFX/shaders caros.

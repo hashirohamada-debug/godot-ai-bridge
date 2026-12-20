@@ -508,10 +508,14 @@ func cycle_form() -> void:
 	_play_morph_pulse()
 
 func transform_into_looked_at_object() -> bool:
-	if not is_instance_valid(camera):
-		return false
-	var origin := camera.global_position
-	var endpoint := origin + (-camera.global_basis.z * 28.0)
+	# A mira de um .io não depende da câmera: procura o alvo à frente no plano da arena.
+	var direction := Vector3(velocity.x, 0.0, velocity.z)
+	if direction.length_squared() < 0.04:
+		direction = -body_visual.global_basis.z
+	direction.y = 0.0
+	direction = direction.normalized()
+	var origin := global_position + Vector3.UP * 0.95
+	var endpoint := origin + direction * 8.0
 	var query := PhysicsRayQueryParameters3D.create(origin, endpoint)
 	query.exclude = [get_rid()]
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
@@ -529,8 +533,6 @@ func transform_into_looked_at_object() -> bool:
 		var source_material: Material = (collider as GeometryInstance3D).get_active_material(0)
 		if source_material is StandardMaterial3D:
 			target_color = (source_material as StandardMaterial3D).albedo_color
-	fur_material.albedo_color = target_color
-	accent_material.albedo_color = target_color.lightened(0.32)
 	var bounds_scale: Vector3 = Vector3.ONE
 	if collider is Node3D:
 		bounds_scale = (collider as Node3D).global_basis.get_scale()
@@ -539,6 +541,8 @@ func transform_into_looked_at_object() -> bool:
 		clampf(bounds_scale.y, 0.72, 1.55),
 		clampf(bounds_scale.z, 0.72, 1.55)
 	)
+	fur_material.albedo_color = target_color
+	accent_material.albedo_color = target_color.lightened(0.32)
 	body_visual.scale = morph_scale * (1.0 + minf(float(growth_level - 1) * 0.025, 0.45))
 	_play_morph_pulse()
 	_set_form_label()

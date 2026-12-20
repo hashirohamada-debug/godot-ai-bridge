@@ -12,6 +12,7 @@ const GRAVITY := 19.0
 const CAMERA_HEIGHT := 27.0
 const CAMERA_OFFSET := 18.0
 const CAMERA_ORTHO_SIZE := 42.0
+const LOOK_SENSITIVITY := 0.004
 
 var camera_pivot: Node3D
 var camera: Camera3D

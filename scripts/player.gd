@@ -28,6 +28,7 @@ var left_leg_pivot: Node3D
 var right_leg_pivot: Node3D
 var head_pivot: Node3D
 var jaw_mesh: MeshInstance3D
+var jaw_base_scale := Vector3.ONE
 var animation_state: StringName = &"idle"
 var action_pulse := 0.0
 var animation_time := 0.0
@@ -164,6 +165,7 @@ func _build_character() -> void:
 	body_visual.add_child(head_pivot)
 	head = _add_sphere(head_pivot, Vector3(0.0, 0.19, 0.0), Vector3(0.56, 0.58, 0.48), fur_material)
 	jaw_mesh = _add_sphere(body_visual, Vector3(0.0, 1.62, -0.30), Vector3(0.43, 0.29, 0.30), fur_material)
+	jaw_base_scale = jaw_mesh.scale
 
 	# Olhos brancos alongados e inclinados, sem pupilas humanas.
 	for side in [-1.0, 1.0]:
@@ -406,7 +408,18 @@ func _animate_character(delta: float, input_vector: Vector2) -> void:
 		body_visual.rotation.y = lerp_angle(body_visual.rotation.y, target_yaw, minf(delta * 10.0, 1.0))
 	var grounded := is_on_floor()
 	var moving := speed > 0.45
-	animation_state = &"air" if not grounded else (&"sprint" if speed > MOVE_SPEED * 0.88 else (&"run" if moving else &"idle"))
+	if action_pulse > 0.0:
+		animation_state = &"absorb"
+	elif landing_bounce > 0.12:
+		animation_state = &"land"
+	elif not grounded:
+		animation_state = &"air"
+	elif speed > MOVE_SPEED * 0.88:
+		animation_state = &"sprint"
+	elif moving:
+		animation_state = &"run"
+	else:
+		animation_state = &"idle"
 	var phase := animation_time * (5.0 + speed * 0.75)
 	var swing := sin(phase) * 0.52 * locomotion_blend
 	var jelly := sin(animation_time * 3.4) * 0.018 + locomotion_blend * 0.012
@@ -415,6 +428,10 @@ func _animate_character(delta: float, input_vector: Vector2) -> void:
 	if is_instance_valid(head_pivot):
 		head_pivot.rotation.z = sin(animation_time * 2.1) * 0.025 + input_vector.x * -0.035
 		head_pivot.rotation.x = sin(animation_time * 1.6) * 0.018 + (0.06 if animation_state == &"sprint" else 0.0)
+	if is_instance_valid(jaw_mesh):
+		var jaw_open := 0.10 if animation_state == &"absorb" else (0.035 if animation_state == &"sprint" else 0.0)
+		jaw_mesh.scale = jaw_base_scale * Vector3(1.0, 1.0 + jaw_open, 1.0)
+		jaw_mesh.rotation.x = -jaw_open * 0.35
 	var bounce := absf(cos(phase)) * 0.045 * locomotion_blend
 	if landing_bounce > 0.0:
 		bounce += landing_bounce * 0.35
@@ -533,7 +550,6 @@ func transform_into_looked_at_object() -> bool:
 func play_absorb_feedback() -> void:
 	landing_bounce = 0.24
 	action_pulse = 1.0
-	animation_state = &"absorb"
 	_play_morph_pulse()
 
 func toggle_dissolve() -> void:

@@ -178,7 +178,7 @@ func _build_character() -> void:
 	_add_sphere(body_visual, Vector3(0.0, 1.65, -0.565), Vector3(0.31, 0.095, 0.045), dark_material)
 	for i in range(5):
 		var tooth := MeshInstance3D.new()
-		var tooth_mesh := ConeMesh.new()
+		var tooth_mesh := CylinderMesh.new()
 		tooth_mesh.bottom_radius = 0.045
 		tooth_mesh.top_radius = 0.002
 		tooth_mesh.height = 0.105

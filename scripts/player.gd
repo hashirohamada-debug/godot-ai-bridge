@@ -1,6 +1,5 @@
 extends CharacterBody3D
-## Personagem original em terceira pessoa. Movimento fluido com aceleração/inércia,
-## câmera orbital móvel e metamorfose preservada como mecânica central.
+## Criatura simbionte original para arena .io 3D: câmera elevada fixa, movimento em arena e metamorfose.
 
 const MOVE_SPEED := 7.4
 const SPRINT_SPEED := 12.0
@@ -10,8 +9,9 @@ const GROUND_FRICTION := 15.0
 const AIR_FRICTION := 1.0
 const JUMP_VELOCITY := 7.2
 const GRAVITY := 19.0
-const LOOK_SENSITIVITY := 0.0028
-const CAMERA_DISTANCE := 5.4
+const CAMERA_HEIGHT := 27.0
+const CAMERA_OFFSET := 18.0
+const CAMERA_ORTHO_SIZE := 42.0
 
 var camera_pivot: Node3D
 var camera: Camera3D
@@ -77,12 +77,8 @@ func _physics_process(delta: float) -> void:
 		Input.get_action_strength("move_right") - Input.get_action_strength("move_left"),
 		Input.get_action_strength("move_back") - Input.get_action_strength("move_forward")
 	).limit_length(1.0)
-	var forward := -camera_pivot.global_basis.z
-	forward.y = 0.0
-	forward = forward.normalized()
-	var right := camera_pivot.global_basis.x
-	right.y = 0.0
-	right = right.normalized()
+	var forward := Vector3(0.0, 0.0, -1.0)
+	var right := Vector3(1.0, 0.0, 0.0)
 	var direction := (right * input_vector.x + forward * -input_vector.y).normalized()
 	var target_speed := SPRINT_SPEED if Input.is_action_pressed("sprint") else MOVE_SPEED
 	var target := direction * target_speed
@@ -110,7 +106,8 @@ func _physics_process(delta: float) -> void:
 func _process(delta: float) -> void:
 	animation_time += delta
 	if is_instance_valid(camera_pivot):
-		camera_pivot.position = camera_pivot.position.lerp(Vector3(0.0, 1.15, 0.0), minf(delta * 8.0, 1.0))
+		camera_pivot.position = camera_pivot.position.lerp(Vector3.ZERO, minf(delta * 8.0, 1.0))
+		camera.size = lerpf(camera.size, clampf(CAMERA_ORTHO_SIZE + float(growth_level - 1) * 1.15, CAMERA_ORTHO_SIZE, 54.0), delta * 2.0)
 	if is_instance_valid(body_visual):
 		var target_alpha: float = 0.0 if dissolved else 1.0
 		dissolve_amount = move_toward(dissolve_amount, target_alpha, delta * 2.8)
@@ -127,18 +124,18 @@ func _build_collision() -> void:
 
 func _build_camera() -> void:
 	camera_pivot = Node3D.new()
-	camera_pivot.name = "ThirdPersonCameraRig"
-	camera_pivot.position = Vector3(0.0, 1.15, 0.0)
-	camera_pivot.rotation = Vector3(pitch, yaw, 0.0)
+	camera_pivot.name = "IOArenaFollowRig"
+	camera_pivot.position = Vector3.ZERO
 	add_child(camera_pivot)
 	camera = Camera3D.new()
-	camera.name = "ThirdPersonCamera"
-	camera.position = Vector3(0.0, 1.75, CAMERA_DISTANCE)
-	camera.rotation.x = -0.20
+	camera.name = "IOArenaCamera"
+	camera.position = Vector3(0.0, CAMERA_HEIGHT, CAMERA_OFFSET)
+	camera.rotation.x = -0.98
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.size = CAMERA_ORTHO_SIZE
 	camera.current = true
-	camera.fov = 74.0
 	camera.near = 0.08
-	camera.far = 320.0
+	camera.far = 240.0
 	camera_pivot.add_child(camera)
 
 func _build_character() -> void:

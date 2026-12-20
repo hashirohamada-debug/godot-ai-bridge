@@ -10,7 +10,7 @@ run/main_scene="res://scenes/main.tscn"
 [display]
 window/size/viewport_width=1280
 window/size/viewport_height=720
-window/handheld/orientation=1
+window/handheld/orientation=0
 window/stretch/mode="canvas_items"
 
 [rendering]
@@ -21,6 +21,3 @@ environment/defaults/default_clear_color=Color(0.012, 0.018, 0.028, 1)
 
 [physics]
 3d/default_gravity=9.8
-
-[application/run]
-; Keep the project simple and portable while the first playable loop is developed.

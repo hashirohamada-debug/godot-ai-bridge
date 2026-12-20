@@ -4,10 +4,12 @@ A 3D arena .io game about a living colony of microscopic organisms that absorbs 
 
 ## Current milestone: playable foundation
 
-- Godot 4.8 project, mobile-oriented Compatibility renderer.
-- Top-down 3D arena and follow camera.
-- Organic colony player with mass-based growth.
+- Godot 4.8 project, mobile-oriented Compatibility renderer and landscape orientation.
+- Top-down 3D arena and camera that zooms out as mass increases.
+- Player represented by a living core surrounded by 36 pulsing molecular cells.
 - Absorbable objects with different primitive forms and colors.
+- Mass-based absorption threshold and visible form inheritance.
+- Matter respawns after each successful absorption.
 - Vendored Virtual Joystick DX plugin for Android touch controls.
 - Keyboard fallback for desktop testing.
 - HUD for mass and current form.
@@ -28,7 +30,7 @@ Open this repository folder as a Godot project. The entry scene is `res://scenes
 ## Architecture
 
 - `scripts/game.gd`: arena, spawning, camera and HUD.
-- `scripts/player.gd`: movement, growth, absorption and morph state.
+- `scripts/player.gd`: movement, growth, absorption, molecular shell and morph state.
 - `scripts/absorbable.gd`: collectible object behavior and visual form.
 - `addons/virtual_joystick_DX/`: vendored touch joystick plugin (MIT).
 - `docs/TEAM_PLAN.md`: ten development workstreams.

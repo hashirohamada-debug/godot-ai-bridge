@@ -12,6 +12,7 @@ var mass_label: Label
 var form_label: Label
 var joystick: Variant
 var rng := RandomNumberGenerator.new()
+var next_matter_id: int = 0
 
 func _ready() -> void:
 	rng.randomize()
@@ -23,7 +24,10 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	if is_instance_valid(player) and is_instance_valid(camera):
-		var target := player.global_position + Vector3(0.0, 23.0, 15.0)
+		var player_mass: float = float(player.get("mass"))
+		var zoom_factor: float = 1.0 + log(maxf(player_mass, 1.0)) * 0.22
+		var camera_height: float = 23.0 * zoom_factor
+		var target := player.global_position + Vector3(0.0, camera_height, camera_height * 0.65)
 		camera.global_position = camera.global_position.lerp(target, 0.08)
 		camera.look_at(player.global_position, Vector3.UP)
 
@@ -89,6 +93,7 @@ func _create_player() -> void:
 	player.collision_mask = 1
 	add_child(player)
 	player.connect("mass_changed", _on_player_mass_changed)
+	player.connect("matter_absorbed", _on_matter_absorbed)
 
 func _create_camera() -> void:
 	camera = Camera3D.new()
@@ -154,6 +159,9 @@ func _on_player_mass_changed(new_mass: float, new_form: String) -> void:
 	if is_instance_valid(form_label):
 		form_label.text = "FORMA  " + new_form.to_upper()
 
+func _on_matter_absorbed(_new_mass: float, _new_form: String) -> void:
+	_spawn_matter(1)
+
 func _spawn_matter(amount: int) -> void:
 	var colors: Array[Color] = [
 		Color(0.25, 0.82, 0.95),
@@ -163,9 +171,10 @@ func _spawn_matter(amount: int) -> void:
 		Color(0.98, 0.76, 0.28)
 	]
 	var forms: Array[String] = ["orb", "cube", "capsule", "crystal"]
-	for index in range(amount):
+	for _index in range(amount):
 		var matter = ABSORBABLE_SCRIPT.new()
-		matter.name = "Matter_%03d" % index
+		matter.name = "Matter_%04d" % next_matter_id
+		next_matter_id += 1
 		var angle := rng.randf_range(0.0, TAU)
 		var distance := sqrt(rng.randf()) * (ARENA_RADIUS - 3.0)
 		matter.position = Vector3(cos(angle) * distance, 0.25, sin(angle) * distance)

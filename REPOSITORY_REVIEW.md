@@ -7,8 +7,8 @@ Este documento separa referências avaliadas de dependências realmente incorpor
 | Área | Referência | Decisão |
 |---|---|---|
 | Movimento/câmera 3D | https://github.com/Jeh3no/Godot-Third-Person-Controller | Estudar padrões de aceleração, estados e câmera; não substituir o controlador próprio, pois a movimentação original é requisito do jogo. |
-| Movimento/combate 3D | https://github.com/gdquest-demos/godot-4-3d-third-person-controller | Referência MIT para arquitetura de personagem e feedback; não importar o personagem/cartoon, que não combina com o simbionte. Os assets do projeto são CC-BY-4.0 e exigem atribuição. |
-| Personagens 3D | https://github.com/gdquest-demos/godot-4-3D-Characters | Catálogo de modelos Godot 4 para possíveis NPCs; não incorporar modelos antes de confirmar licença individual e compatibilidade visual. |
+| Movimento/combate 3D | https://github.com/gdquest-demos/godot-4-3d-third-person-controller | Referência MIT para arquitetura de personagem e feedback; não importar o personagem/cartoon, que não combina com o simbionte. **Correção de licença:** os modelos e texturas do GDQuest estão sob CC-BY-NC-SA 4.0 (não comercial); não podem entrar num jogo comercial. Apenas o código-fonte é MIT. Portanto, não importar os modelos. |
+| Personagens 3D | https://github.com/gdquest-demos/godot-4-3D-Characters | **Não usar os modelos**: licença dos assets CC-BY-NC-SA 4.0, incompatível com lançamento comercial. Código MIT pode ser estudado separadamente. |
 | Customização de personagem | https://github.com/LordVasilescu/character-customizer-godot | Não copiar: o README declara todos os direitos reservados. Usar apenas como referência conceitual de catálogo data-driven. |
 | Joystick Android | https://github.com/ElVrallan/touch_controls_pro | Código MPL-2.0 já estava espelhado nesta ponte. A implementação atual mantém controles próprios com índices de toque independentes; o addon fica fora do manifesto ativo até integração e teste no Android. |
 | Joystick alternativo | https://github.com/Repechul/Virtual-Joystick-DX | Não incorporar sem validar licença, API e compatibilidade com o projeto atual. |
@@ -23,7 +23,7 @@ Este documento separa referências avaliadas de dependências realmente incorpor
 ## Sistemas ativos no projeto
 
 - Controlador CharacterBody3D original preservado: aceleração, desaceleração, salto, corrida, câmera orbital e animação procedural.
-- Personagem simbionte construído em GDScript, com paletas, acessórios por variante, textura orgânica procedural e squash/stretch leve.
+- Personagem simbionte construído em GDScript, com seis silhuetas de skin, paletas, acessórios exclusivos, textura orgânica procedural, squash/stretch e seis tentáculos segmentados com oscilação animada.
 - Arena IO com coleta, XP, evolução de tamanho, bots, ranking local e limites de arena.
 - Pool reutilizável de orbes para evitar criar/destruir nós a cada coleta.
 - Persistência local de pontuação, nível, XP, skin e forma via ConfigFile.
@@ -40,7 +40,8 @@ Este documento separa referências avaliadas de dependências realmente incorpor
 ## Pendências reais (não fingir que estão prontas)
 
 - Multiplayer online real com servidor autoritativo, salas e reconexão.
-- Importar modelos/skins externos com licença verificada, rig e animações compatíveis com a criatura simbionte.
+- Produzir/importar modelos 3D originais (GLB) com rig próprio, blend shapes e animações autorais; ainda não há pacote de modelos externos binários integrado.
+- Evoluir tentáculos para IK/FABRIK 3D com alvos dinâmicos e criar clipes autorais de idle, corrida, salto, aterrissagem, absorção e transformação.
 - Teste real de joystick, câmera, desempenho, importação de textura e compilação no Android.
 
 ## Limitação de validação

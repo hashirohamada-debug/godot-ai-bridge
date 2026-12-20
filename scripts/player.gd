@@ -120,7 +120,7 @@ func try_absorb(target: Node) -> void:
 	var target_color: Color = target.get("body_color")
 	_morph_into(target_form, target_color)
 	if target.has_method("consume"):
-		target.consume()
+		target.call("consume")
 	mass_changed.emit(mass, current_form)
 	matter_absorbed.emit(mass, current_form)
 

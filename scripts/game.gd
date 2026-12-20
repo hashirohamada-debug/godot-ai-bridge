@@ -20,7 +20,7 @@ func _ready() -> void:
 	_create_player()
 	_create_camera()
 	_create_hud()
-	_spawn_matter(STARTING_OBJECTS)
+	_spawn_matter(STARTING_OBJECTS, false)
 
 func _process(_delta: float) -> void:
 	if is_instance_valid(player) and is_instance_valid(camera):
@@ -160,9 +160,9 @@ func _on_player_mass_changed(new_mass: float, new_form: String) -> void:
 		form_label.text = "FORMA  " + new_form.to_upper()
 
 func _on_matter_absorbed(_new_mass: float, _new_form: String) -> void:
-	_spawn_matter(1)
+	_spawn_matter(1, true)
 
-func _spawn_matter(amount: int) -> void:
+func _spawn_matter(amount: int, scale_with_player: bool = true) -> void:
 	var colors: Array[Color] = [
 		Color(0.25, 0.82, 0.95),
 		Color(0.95, 0.48, 0.26),
@@ -171,6 +171,8 @@ func _spawn_matter(amount: int) -> void:
 		Color(0.98, 0.76, 0.28)
 	]
 	var forms: Array[String] = ["orb", "cube", "capsule", "crystal"]
+	var current_mass: float = float(player.get("mass")) if scale_with_player and is_instance_valid(player) else 1.0
+	var max_spawn_mass: float = maxf(0.48, current_mass * 0.72)
 	for _index in range(amount):
 		var matter = ABSORBABLE_SCRIPT.new()
 		matter.name = "Matter_%04d" % next_matter_id
@@ -178,7 +180,7 @@ func _spawn_matter(amount: int) -> void:
 		var angle := rng.randf_range(0.0, TAU)
 		var distance := sqrt(rng.randf()) * (ARENA_RADIUS - 3.0)
 		matter.position = Vector3(cos(angle) * distance, 0.25, sin(angle) * distance)
-		matter.mass_value = rng.randf_range(0.06, 0.48)
+		matter.mass_value = rng.randf_range(0.06, max_spawn_mass)
 		matter.form_id = forms[rng.randi_range(0, forms.size() - 1)]
 		matter.body_color = colors[rng.randi_range(0, colors.size() - 1)]
 		add_child(matter)

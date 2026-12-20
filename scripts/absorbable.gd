@@ -15,7 +15,7 @@ func _ready() -> void:
 	collision_mask = 1
 	var collision := CollisionShape3D.new()
 	var sphere_shape := SphereShape3D.new()
-	sphere_shape.radius = maxf(0.18, pow(mass_value, 0.25) * 0.52)
+	sphere_shape.radius = minf(maxf(0.18, pow(mass_value, 0.25) * 0.52), 12.0)
 	collision.shape = sphere_shape
 	add_child(collision)
 

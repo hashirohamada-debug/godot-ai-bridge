@@ -9,7 +9,8 @@ A 3D arena .io game about a living colony of microscopic organisms that absorbs 
 - Player represented by a living core surrounded by 36 pulsing molecular cells.
 - Absorbable objects with different primitive forms and colors.
 - Mass-based absorption threshold and visible form inheritance.
-- Matter respawns after each successful absorption.
+- Matter respawns after each successful absorption; new matter scales with the player's current mass.
+- Collision proxies are capped independently from visual scale to avoid unbounded physics shapes.
 - Vendored Virtual Joystick DX plugin for Android touch controls.
 - Keyboard fallback for desktop testing.
 - HUD for mass and current form.

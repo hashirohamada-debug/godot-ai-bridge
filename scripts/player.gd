@@ -22,6 +22,14 @@ var left_arm: MeshInstance3D
 var right_arm: MeshInstance3D
 var left_leg: MeshInstance3D
 var right_leg: MeshInstance3D
+var left_arm_pivot: Node3D
+var right_arm_pivot: Node3D
+var left_leg_pivot: Node3D
+var right_leg_pivot: Node3D
+var head_pivot: Node3D
+var jaw_mesh: MeshInstance3D
+var animation_state: StringName = &"idle"
+var action_pulse := 0.0
 var animation_time := 0.0
 var locomotion_blend := 0.0
 var was_on_floor := false
@@ -150,8 +158,12 @@ func _build_character() -> void:
 	torso = _add_sphere(body_visual, Vector3(0.0, 1.02, 0.02), Vector3(0.66, 0.83, 0.48), fur_material)
 	torso_base_scale = torso.scale
 	var chest := _add_sphere(body_visual, Vector3(0.0, 1.20, -0.20), Vector3(0.54, 0.53, 0.34), fur_material)
-	head = _add_sphere(body_visual, Vector3(0.0, 1.91, -0.015), Vector3(0.56, 0.58, 0.48), fur_material)
-	var jaw := _add_sphere(body_visual, Vector3(0.0, 1.62, -0.30), Vector3(0.43, 0.29, 0.30), fur_material)
+	head_pivot = Node3D.new()
+	head_pivot.name = "HeadRig"
+	head_pivot.position = Vector3(0.0, 1.72, -0.015)
+	body_visual.add_child(head_pivot)
+	head = _add_sphere(head_pivot, Vector3(0.0, 0.19, 0.0), Vector3(0.56, 0.58, 0.48), fur_material)
+	jaw_mesh = _add_sphere(body_visual, Vector3(0.0, 1.62, -0.30), Vector3(0.43, 0.29, 0.30), fur_material)
 
 	# Olhos brancos alongados e inclinados, sem pupilas humanas.
 	for side in [-1.0, 1.0]:
@@ -175,14 +187,31 @@ func _build_character() -> void:
 		body_visual.add_child(tooth)
 
 	# Braços longos e moles; mãos fundidas em garras arredondadas.
-	left_arm = _add_capsule(body_visual, Vector3(-0.70, 1.02, 0.0), 0.22, 1.18, fur_material)
-	right_arm = _add_capsule(body_visual, Vector3(0.70, 1.02, 0.0), 0.22, 1.18, fur_material)
-	_add_sphere(body_visual, Vector3(-0.72, 0.40, -0.08), Vector3(0.24, 0.22, 0.23), fur_material)
-	_add_sphere(body_visual, Vector3(0.72, 0.40, -0.08), Vector3(0.24, 0.22, 0.23), fur_material)
-	left_leg = _add_capsule(body_visual, Vector3(-0.24, 0.30, 0.02), 0.20, 0.70, fur_material)
-	right_leg = _add_capsule(body_visual, Vector3(0.24, 0.30, 0.02), 0.20, 0.70, fur_material)
-	_add_sphere(body_visual, Vector3(-0.25, 0.08, -0.12), Vector3(0.25, 0.13, 0.34), dark_material)
-	_add_sphere(body_visual, Vector3(0.25, 0.08, -0.12), Vector3(0.25, 0.13, 0.34), dark_material)
+	# Articulações reais de pivô: membros rodam nos ombros e quadris.
+	left_arm_pivot = Node3D.new()
+	left_arm_pivot.name = "LeftShoulder"
+	left_arm_pivot.position = Vector3(-0.56, 1.48, 0.0)
+	body_visual.add_child(left_arm_pivot)
+	right_arm_pivot = Node3D.new()
+	right_arm_pivot.name = "RightShoulder"
+	right_arm_pivot.position = Vector3(0.56, 1.48, 0.0)
+	body_visual.add_child(right_arm_pivot)
+	left_arm = _add_capsule(left_arm_pivot, Vector3(-0.10, -0.48, 0.0), 0.22, 1.18, fur_material)
+	right_arm = _add_capsule(right_arm_pivot, Vector3(0.10, -0.48, 0.0), 0.22, 1.18, fur_material)
+	_add_sphere(left_arm_pivot, Vector3(-0.13, -1.02, -0.08), Vector3(0.24, 0.22, 0.23), fur_material)
+	_add_sphere(right_arm_pivot, Vector3(0.13, -1.02, -0.08), Vector3(0.24, 0.22, 0.23), fur_material)
+	left_leg_pivot = Node3D.new()
+	left_leg_pivot.name = "LeftHip"
+	left_leg_pivot.position = Vector3(-0.24, 0.58, 0.02)
+	body_visual.add_child(left_leg_pivot)
+	right_leg_pivot = Node3D.new()
+	right_leg_pivot.name = "RightHip"
+	right_leg_pivot.position = Vector3(0.24, 0.58, 0.02)
+	body_visual.add_child(right_leg_pivot)
+	left_leg = _add_capsule(left_leg_pivot, Vector3(0.0, -0.28, 0.0), 0.20, 0.70, fur_material)
+	right_leg = _add_capsule(right_leg_pivot, Vector3(0.0, -0.28, 0.0), 0.20, 0.70, fur_material)
+	_add_sphere(left_leg_pivot, Vector3(0.0, -0.51, -0.12), Vector3(0.25, 0.13, 0.34), dark_material)
+	_add_sphere(right_leg_pivot, Vector3(0.0, -0.51, -0.12), Vector3(0.25, 0.13, 0.34), dark_material)
 
 	# Tentáculos dorsais assimétricos dão a sensação de corpo viscoso vivo.
 	for i in range(6):
@@ -375,21 +404,36 @@ func _animate_character(delta: float, input_vector: Vector2) -> void:
 		var move_dir := Vector3(velocity.x, 0.0, velocity.z).normalized()
 		var target_yaw := atan2(-move_dir.x, -move_dir.z)
 		body_visual.rotation.y = lerp_angle(body_visual.rotation.y, target_yaw, minf(delta * 10.0, 1.0))
+	var grounded := is_on_floor()
+	var moving := speed > 0.45
+	animation_state = &"air" if not grounded else (&"sprint" if speed > MOVE_SPEED * 0.88 else (&"run" if moving else &"idle"))
 	var phase := animation_time * (5.0 + speed * 0.75)
 	var swing := sin(phase) * 0.52 * locomotion_blend
 	var jelly := sin(animation_time * 3.4) * 0.018 + locomotion_blend * 0.012
 	if is_instance_valid(torso):
 		torso.scale = torso_base_scale * Vector3(1.0 + jelly, 1.0 - jelly * 0.72, 1.0 + jelly)
-	if is_instance_valid(head):
-		head.rotation.z = sin(animation_time * 2.1) * 0.025 + input_vector.x * -0.035
+	if is_instance_valid(head_pivot):
+		head_pivot.rotation.z = sin(animation_time * 2.1) * 0.025 + input_vector.x * -0.035
+		head_pivot.rotation.x = sin(animation_time * 1.6) * 0.018 + (0.06 if animation_state == &"sprint" else 0.0)
 	var bounce := absf(cos(phase)) * 0.045 * locomotion_blend
 	if landing_bounce > 0.0:
 		bounce += landing_bounce * 0.35
-	left_arm.rotation.x = swing
-	right_arm.rotation.x = -swing
-	left_leg.rotation.x = -swing * 0.85
-	right_leg.rotation.x = swing * 0.85
+	if is_instance_valid(left_arm_pivot):
+		left_arm_pivot.rotation.x = swing
+		right_arm_pivot.rotation.x = -swing
+		left_leg_pivot.rotation.x = -swing * 0.85
+		right_leg_pivot.rotation.x = swing * 0.85
+		if not grounded:
+			left_arm_pivot.rotation.x = -0.72
+			right_arm_pivot.rotation.x = -0.72
+			left_leg_pivot.rotation.x = 0.34
+			right_leg_pivot.rotation.x = -0.34
+	if action_pulse > 0.0:
+		bounce += action_pulse * 0.20
+		action_pulse = maxf(0.0, action_pulse - delta * 2.8)
 	body_visual.position.y = bounce
+	var body_squash := 1.0 + sin(phase * 2.0) * 0.018 * locomotion_blend
+	body_visual.scale = morph_scale * (1.0 + minf(float(growth_level - 1) * 0.025, 0.45)) * Vector3(1.0, body_squash, 1.0 + (1.0 - body_squash) * 0.35)
 	body_visual.rotation.z = -input_vector.x * 0.07 * locomotion_blend
 	_animate_tentacles(speed)
 
@@ -424,7 +468,7 @@ func _apply_skin_palette() -> void:
 		fur_material.metallic = 0.03 if skin_index == 1 else (0.18 if skin_index == 5 else 0.07)
 	for i in range(skin_accessories.size()):
 		skin_accessories[i].visible = i == skin_index
-		_tint_skin_accessory(skin_accessories[i], accent)
+		# Cada variante conserva materiais e cores próprios.
 func _tint_skin_accessory(root: Node, tint: Color) -> void:
 	for child in root.get_children():
 		if child is GeometryInstance3D:
@@ -488,6 +532,8 @@ func transform_into_looked_at_object() -> bool:
 
 func play_absorb_feedback() -> void:
 	landing_bounce = 0.24
+	action_pulse = 1.0
+	animation_state = &"absorb"
 	_play_morph_pulse()
 
 func toggle_dissolve() -> void:
@@ -516,8 +562,7 @@ func _collect_character_nodes(root: Node, output: Array[Node]) -> void:
 
 func _play_morph_pulse() -> void:
 	landing_bounce = 0.32
-	if is_instance_valid(body_visual):
-		body_visual.scale *= 1.035
+	action_pulse = 1.0
 
 func _set_form_label() -> void:
 	if is_instance_valid(form_label):

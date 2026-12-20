@@ -30,7 +30,7 @@ var yaw := 0.0
 var pitch := -0.16
 var growth_level := 1
 var skin_index := 0
-var skin_names := ["ÂMBAR", "MUSGO", "GELO", "LAVA", "VIOLETA", "DOURADO"]
+var skin_names := ["ABISSAL", "ESPORO", "GLACIAL", "MAGMA", "VAZIO", "ÁUREO"]
 var form_names := ["BASE", "TITÃ", "ÁGIL", "CRISTAL", "ENERGIA"]
 var current_form := 0
 var form_label: Label
@@ -49,8 +49,9 @@ var eye_material: StandardMaterial3D
 var organic_skin_texture: NoiseTexture2D
 var torso_base_scale := Vector3.ONE
 var skin_accessories: Array[Node3D] = []
-var skin_palette: Array[Color] = [Color("#11151b"), Color("#173b2d"), Color("#17384b"), Color("#4a1718"), Color("#302044"), Color("#51401a")]
-var skin_accent_palette: Array[Color] = [Color("#a8c7d8"), Color("#8fdb9c"), Color("#8cecff"), Color("#ff795f"), Color("#d5a5ff"), Color("#ffe28a")]
+var animated_tentacle_roots: Array[Node3D] = []
+var skin_palette: Array[Color] = [Color("#080d16"), Color("#102b20"), Color("#102b42"), Color("#32100f"), Color("#1d1231"), Color("#3b2a0d")]
+var skin_accent_palette: Array[Color] = [Color("#48b7d0"), Color("#9de66b"), Color("#7be8ff"), Color("#ff4c27"), Color("#c16aff"), Color("#ffd36a")]
 
 func _ready() -> void:
 	floor_snap_length = 0.28
@@ -201,6 +202,7 @@ func _build_character() -> void:
 			claw.rotation.z = side * -0.24
 
 	_create_skin_accessories()
+	_create_animated_tentacles()
 
 func _create_skin_accessories() -> void:
 	for i in range(6):
@@ -215,6 +217,37 @@ func _create_skin_accessories() -> void:
 	glow.emission_enabled = true
 	glow.emission = Color("#70dfff")
 	glow.emission_energy_multiplier = 0.55
+	# Silhuetas exclusivas: cada skin muda a anatomia, não apenas a cor.
+	var amber := _make_material(Color("#d8a45e"))
+	var moss := _make_material(Color("#78c98b"))
+	var ice := _make_material(Color("#9ceeff"))
+	var magma := _make_material(Color("#ff6848"))
+	var void_glow := _make_material(Color("#c58aff"))
+	var gold := _make_material(Color("#ffe09a"))
+	# Abissal: placas laterais lisas.
+	for side in [-1.0, 1.0]:
+		_add_sphere(skin_accessories[0], Vector3(side * 0.49, 1.05, -0.02), Vector3(0.18, 0.36, 0.28), amber)
+	# Esporo: coroa de espinhos orgânicos.
+	for i in range(5):
+		var angle := -0.9 + float(i) * 0.45
+		var spine := _add_capsule(skin_accessories[1], Vector3(sin(angle) * 0.36, 2.28, cos(angle) * 0.08), 0.075, 0.48, moss)
+		spine.rotation.z = -angle * 0.8
+	# Glacial: cristais facetados nos ombros e na testa.
+	for side in [-1.0, 1.0]:
+		var crystal := _add_sphere(skin_accessories[2], Vector3(side * 0.48, 1.38, 0.02), Vector3(0.16, 0.42, 0.16), ice)
+		crystal.rotation.z = side * -0.42
+	# Magma: espinhos curtos e sulcos luminosos.
+	for i in range(4):
+		var ridge := _add_capsule(skin_accessories[3], Vector3(-0.34 + float(i) * 0.22, 1.64, 0.30), 0.065, 0.36, magma)
+		ridge.rotation.z = -0.55
+	# Vazio: anéis orbitais assimétricos.
+	_add_torus(skin_accessories[4], Vector3(0.0, 2.28, 0.04), 0.42, 0.045, void_glow).rotation.x = 0.55
+	_add_torus(skin_accessories[4], Vector3(0.0, 1.05, 0.34), 0.52, 0.035, void_glow).rotation.x = 1.15
+	# Áureo: crista e marcas de energia.
+	for side in [-1.0, 1.0]:
+		var horn := _add_capsule(skin_accessories[5], Vector3(side * 0.30, 2.24, 0.02), 0.09, 0.50, gold)
+		horn.rotation.z = side * -0.62
+	_add_torus(skin_accessories[5], Vector3(0.0, 2.42, 0.0), 0.34, 0.045, gold).rotation.x = 0.2
 	# Cada variante recebe uma marca orgânica discreta, sem armadura ou roupa.
 	for side in [-1.0, 1.0]:
 		_add_sphere(skin_accessories[0], Vector3(side * 0.47, 1.20, -0.24), Vector3(0.07, 0.23, 0.07), accent)
@@ -225,6 +258,41 @@ func _create_skin_accessories() -> void:
 		_add_sphere(skin_accessories[3], Vector3(side * 0.42, 1.48, -0.12), Vector3(0.10, 0.25, 0.10), accent)
 		_add_capsule(skin_accessories[4], Vector3(side * 0.38, 2.16, 0.08), 0.065, 0.26, glow).rotation.z = side * -0.4
 		_add_sphere(skin_accessories[5], Vector3(side * 0.45, 1.83, 0.18), Vector3(0.09, 0.09, 0.09), glow)
+
+func _create_animated_tentacles() -> void:
+	# Seis apêndices segmentados: cada elo segue o anterior com atraso de fase.
+	for i in range(6):
+		var side := -1.0 if i % 2 == 0 else 1.0
+		var row := float(i / 2)
+		var root := Node3D.new()
+		root.name = "AnimatedTendril_%02d" % i
+		root.position = Vector3(side * (0.34 + row * 0.09), 1.55 - row * 0.24, 0.40)
+		body_visual.add_child(root)
+		var parent: Node3D = root
+		for segment_index in range(3):
+			var segment := _add_capsule(parent, Vector3(0.0, -0.22, 0.025), 0.105 - float(segment_index) * 0.022, 0.56 - float(segment_index) * 0.08, fur_material)
+			segment.name = "TendrilSegment_%d" % segment_index
+			segment.rotation.z = side * 0.08
+			parent = segment
+		animated_tentacle_roots.append(root)
+
+func _animate_tentacles(speed: float) -> void:
+	for i in range(animated_tentacle_roots.size()):
+		var root := animated_tentacle_roots[i]
+		if not is_instance_valid(root):
+			continue
+		var side := -1.0 if i % 2 == 0 else 1.0
+		var phase := animation_time * (2.2 + speed * 0.16) + float(i) * 1.17
+		root.rotation.z = side * (0.20 + sin(phase) * (0.18 + locomotion_blend * 0.24))
+		root.rotation.x = cos(phase * 0.78) * (0.12 + locomotion_blend * 0.20)
+		var child: Node = root.get_child(0) if root.get_child_count() > 0 else null
+		var segment_index := 0
+		while child is Node3D and segment_index < 3:
+			var segment := child as Node3D
+			segment.rotation.z = side * sin(phase + float(segment_index) * 0.85) * 0.24
+			segment.rotation.x = cos(phase * 0.8 + float(segment_index)) * 0.18
+			child = segment.get_child(0) if segment.get_child_count() > 0 else null
+			segment_index += 1
 
 func _add_box(parent: Node3D, pos: Vector3, size: Vector3, material: Material) -> MeshInstance3D:
 	var node := MeshInstance3D.new()
@@ -323,6 +391,7 @@ func _animate_character(delta: float, input_vector: Vector2) -> void:
 	right_leg.rotation.x = swing * 0.85
 	body_visual.position.y = bounce
 	body_visual.rotation.z = -input_vector.x * 0.07 * locomotion_blend
+	_animate_tentacles(speed)
 
 func rotate_camera(delta_position: Vector2) -> void:
 	yaw -= delta_position.x * LOOK_SENSITIVITY

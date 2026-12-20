@@ -1,34 +1,38 @@
-# Direção de arte e pipeline de personagem — BIO//ARENA
+# Direção de arte e pipeline — BIO//ARENA (.io 3D)
 
-## Alvo visual
-Personagem principal: criatura simbionte/alienígena de corpo mole, reconhecível pela silhueta mesmo à distância. Evitar aparência de humano fantasiado, robô genérico ou simples troca de material.
+## Direção visual definitiva
+A apresentação é de jogo .io: câmera elevada ortográfica/inclinada, arena aberta, personagens legíveis de cima, cores claras e contrastantes, poucos elementos de cenário e HUD enxuto. Não usar câmera de plataforma/terceira pessoa orbital nem estética de Gorilla Tag.
 
-## Skins atuais (primeira revisão de silhueta)
-- ABISSAL: placas orgânicas laterais e acento ciano.
-- ESPORO: coroa de espinhos e acento verde.
-- GLACIAL: cristais nos ombros e acento azul-gelo.
-- MAGMA: cristas dorsais e acento laranja/vermelho.
+A criatura principal continua sendo um alienígena simbionte de corpo mole, com silhueta própria, tentáculos e metamorfose. A arte deve simplificar formas e materiais para que o personagem seja reconhecido em tamanho pequeno e mantenha bom desempenho no Android.
+
+## Skins
+- ABISSAL: placas laterais e acento ciano.
+- ESPORO: coroa orgânica e acento verde.
+- GLACIAL: cristais e acento azul-gelo.
+- MAGMA: cristas e acento laranja/vermelho.
 - VAZIO: anéis orbitais e acento violeta.
-- ÁUREO: chifres/crista e acento dourado.
+- ÁUREO: crista e acento dourado.
 
-As variantes são montadas proceduralmente em `scripts/player.gd`. Não são ainda modelos GLB independentes; são uma etapa de direção de arte e prototipagem de silhuetas.
+As variantes atuais são protótipos procedurais em scripts/player.gd, não modelos GLB independentes.
 
-## Animação autoral atual
-- Locomoção procedural existente: balanço de braços/pernas, inclinação, squash/stretch e resposta de aterrissagem.
-- Seis tentáculos dorsais segmentados com oscilação em fases diferentes.
-- Referência técnica: Smitner-Studio/tentacle-arm-showcase (MIT), que demonstra FABRIK, restrições de comprimento e onda viajante. O projeto usa uma implementação própria simplificada em 3D; o addon 2D original não foi copiado.
+## Animação
+- Locomoção procedural, squash/stretch, corrida, salto, aterrissagem e feedback de absorção.
+- Seis tentáculos segmentados com oscilação em fases diferentes.
+- Próximo passo: rig original em Blender/GLB, blend shapes e clipes próprios; usar ChainIK/FABRIK nativo Godot 4.6+ para tentáculos quando o rig estiver pronto.
+- Referências: Smitner-Studio/tentacle-arm-showcase (MIT, técnica FABRIK) e BaconEggsRL/procedural-animation (correntes e corpos flexíveis; validar licença antes de portar).
 
-## Pipeline profissional desejado
-1. Modelar o corpo base em Blender com topologia limpa e silhueta legível.
-2. Criar rig com coluna flexível, braços, pernas e seis cadeias de tentáculos.
-3. Criar blend shapes: compressão, expansão, impacto, sorriso/mandíbula e transformação. O protótipo atual já tem deformação procedural simplificada.
-4. Produzir clipes: idle, walk/run, sprint, jump, fall, land, absorb, hit, morph e emotes.
-5. Criar skins como variações modulares: materiais PBR, máscaras, placas/cristas e acessórios com limites de draw calls.
-6. Exportar GLB, testar importação no Godot 4.8 e gerar LODs/versões de textura para Android.
-7. Validar licença comercial de cada malha, textura, animação e fonte antes de incorporar.
+## Shaders e efeitos
+- Avaliar shaders individuais de gdquest-demos/godot-shaders (toon, outline, dissolve, shockwave).
+- Avaliar Tentacles VFX (Godot 4.7+, Forward+ recomendado; licença permite uso dentro do produto, mas não redistribuição isolada).
+- Preferir materiais simples e poucos passes no Android; medir antes de ativar outline, transparência, glow ou partículas.
 
-## Auditoria de licença
-- GDQuest 3D Characters: código MIT; arte CC-BY-NC-SA 4.0. Não usar os modelos num produto comercial.
-- Smitner-Studio tentacle-arm-showcase: MIT. Usado como referência técnica; o código 2D não foi incorporado.
-- Configura: candidato a framework modular, não integrado.
-- Nenhum modelo externo binário foi importado nesta revisão. A ponte GitHub usada aqui não baixa arquivos binários de repositórios; não declarar que modelos GLB/FBX foram baixados.
+## Pipeline
+1. Bloquear a câmera e validar a silhueta do player vista de cima.
+2. Criar modelo base com topologia limpa, rig e cadeias de tentáculos no Blender.
+3. Produzir skins modulares com diferenças de silhueta e não só troca de cor.
+4. Exportar GLB com LODs, texturas comprimidas e materiais otimizados.
+5. Testar importação, animação, memória e FPS no Godot Android.
+6. Confirmar licença comercial de cada asset antes de incluir no jogo.
+
+## Limites atuais
+Nenhum modelo GLB/FBX externo foi importado nesta revisão. A câmera e a apresentação da arena foram alteradas no código da ponte; a validação visual e de toque ainda depende de executar no Godot Android.

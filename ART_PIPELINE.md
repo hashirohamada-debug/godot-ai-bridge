@@ -21,7 +21,7 @@ As variantes são montadas proceduralmente em `scripts/player.gd`. Não são ain
 ## Pipeline profissional desejado
 1. Modelar o corpo base em Blender com topologia limpa e silhueta legível.
 2. Criar rig com coluna flexível, braços, pernas e seis cadeias de tentáculos.
-3. Criar blend shapes: compressão, expansão, impacto, sorriso/mandíbula e transformação.
+3. Criar blend shapes: compressão, expansão, impacto, sorriso/mandíbula e transformação. O protótipo atual já tem deformação procedural simplificada.
 4. Produzir clipes: idle, walk/run, sprint, jump, fall, land, absorb, hit, morph e emotes.
 5. Criar skins como variações modulares: materiais PBR, máscaras, placas/cristas e acessórios com limites de draw calls.
 6. Exportar GLB, testar importação no Godot 4.8 e gerar LODs/versões de textura para Android.

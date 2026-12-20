@@ -11,9 +11,7 @@ var mass: float = 1.0
 var current_form: String = "colony"
 var current_color: Color = Color(0.12, 0.88, 0.72)
 var move_input: Vector2 = Vector2.ZERO
-var touch_origin: Vector2 = Vector2.ZERO
-var touch_active: bool = false
-var touch_pointer: int = -1
+var joystick_active: bool = false
 var visual: MeshInstance3D
 var body_shape: CollisionShape3D
 var body_material: StandardMaterial3D
@@ -23,24 +21,17 @@ func _ready() -> void:
 	_build_body()
 	mass_changed.emit(mass, current_form)
 
-func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventScreenTouch:
-		if event.pressed and event.position.x <= get_viewport().get_visible_rect().size.x * 0.55:
-			touch_active = true
-			touch_pointer = event.index
-			touch_origin = event.position
-			move_input = Vector2.ZERO
-		elif not event.pressed and event.index == touch_pointer:
-			touch_active = false
-			touch_pointer = -1
-			move_input = Vector2.ZERO
-	elif event is InputEventScreenDrag and touch_active and event.index == touch_pointer:
-		var delta: Vector2 = event.position - touch_origin
-		move_input = (delta / 90.0).limit_length(1.0)
+func set_move_input(direction: Vector2) -> void:
+	move_input = direction.limit_length(1.0)
+	joystick_active = true
+
+func clear_move_input() -> void:
+	move_input = Vector2.ZERO
+	joystick_active = false
 
 func _physics_process(delta: float) -> void:
 	var keyboard_input: Vector2 = Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
-	var direction: Vector2 = move_input if touch_active else keyboard_input
+	var direction: Vector2 = move_input if joystick_active else keyboard_input
 	var desired_velocity := Vector3(direction.x, 0.0, direction.y) * move_speed
 	velocity.x = move_toward(velocity.x, desired_velocity.x, acceleration * delta)
 	velocity.z = move_toward(velocity.z, desired_velocity.z, acceleration * delta)

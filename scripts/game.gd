@@ -2,6 +2,7 @@ extends Node3D
 
 const PLAYER_SCRIPT = preload("res://scripts/player.gd")
 const ABSORBABLE_SCRIPT = preload("res://scripts/absorbable.gd")
+const JOYSTICK_SCRIPT = preload("res://addons/virtual_joystick_DX/vjdx_core_script.gd")
 const ARENA_RADIUS: float = 42.0
 const STARTING_OBJECTS: int = 150
 
@@ -9,6 +10,7 @@ var player: CharacterBody3D
 var camera: Camera3D
 var mass_label: Label
 var form_label: Label
+var joystick: Variant
 var rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
@@ -114,9 +116,37 @@ func _create_hud() -> void:
 	form_label.text = "FORMA  COLÔNIA"
 	column.add_child(form_label)
 	var hint := Label.new()
-	hint.text = "Arraste para mover • Absorva os menores"
+	hint.text = "Use o analógico • Absorva os menores"
 	hint.position = Vector2(18.0, 112.0)
 	layer.add_child(hint)
+
+	joystick = JOYSTICK_SCRIPT.new()
+	joystick.name = "MovementJoystick"
+	joystick.position = Vector2(28.0, get_viewport().get_visible_rect().size.y - 196.0)
+	joystick.size = Vector2(168.0, 168.0)
+	joystick.joystick_radius = 72.0
+	joystick.thumb_radius = 27.0
+	joystick.deadzone = 0.08
+	joystick.debug_deadzone = false
+	joystick.debug_clampzone = false
+	joystick.debug_show_region = false
+	joystick.auto_hide_on_physical_input = false
+	joystick.auto_show_on_touch = true
+	joystick.region_x = 0.0
+	joystick.region_y = 0.0
+	joystick.region_w = get_viewport().get_visible_rect().size.x * 0.56
+	joystick.region_h = get_viewport().get_visible_rect().size.y
+	layer.add_child(joystick)
+	joystick.connect("joystick_moved", _on_joystick_moved)
+	joystick.connect("joystick_released", _on_joystick_released)
+
+func _on_joystick_moved(direction: Vector2) -> void:
+	if is_instance_valid(player):
+		player.call("set_move_input", direction)
+
+func _on_joystick_released() -> void:
+	if is_instance_valid(player):
+		player.call("clear_move_input")
 
 func _on_player_mass_changed(new_mass: float, new_form: String) -> void:
 	if is_instance_valid(mass_label):

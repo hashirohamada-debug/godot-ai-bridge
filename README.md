@@ -8,7 +8,8 @@ A 3D arena .io game about a living colony of microscopic organisms that absorbs 
 - Top-down 3D arena and follow camera.
 - Organic colony player with mass-based growth.
 - Absorbable objects with different primitive forms and colors.
-- Touch-drag movement on the left side of the screen; keyboard fallback.
+- Vendored Virtual Joystick DX plugin for Android touch controls.
+- Keyboard fallback for desktop testing.
 - HUD for mass and current form.
 
 ## Open in Godot
@@ -29,15 +30,19 @@ Open this repository folder as a Godot project. The entry scene is `res://scenes
 - `scripts/game.gd`: arena, spawning, camera and HUD.
 - `scripts/player.gd`: movement, growth, absorption and morph state.
 - `scripts/absorbable.gd`: collectible object behavior and visual form.
+- `addons/virtual_joystick_DX/`: vendored touch joystick plugin (MIT).
 - `docs/TEAM_PLAN.md`: ten development workstreams.
 - `docs/REPOSITORY_AUDIT.md`: external open-source candidates and integration status.
-
-## Important
-
-External repositories are evaluated before being vendored. Do not copy code or assets until license, Godot version, platform support, maintenance and integration cost have been checked. See `docs/REPOSITORY_AUDIT.md`.
+- `docs/THIRD_PARTY.md`: third-party notices and licenses.
 
 ## Controls
 
-- Desktop: WASD / arrow keys.
-- Android: touch and drag on the left half of the screen.
+- Desktop: arrow keys.
+- Android: use the virtual analog stick in the lower-left area.
 - Move into a sufficiently small object to absorb it.
+
+## Important
+
+External repositories are evaluated before being vendored. Do not copy code or assets until license, Godot version, platform support, maintenance and integration cost have been checked. The joystick plugin is the first external component copied into this project; its MIT license is preserved.
+
+Literal infinite geometry is not feasible. The game will use logarithmic mass, scale tiers, floating-origin coordinates and hierarchical representations so progression can continue without numerical overflow or millions of active physics objects.

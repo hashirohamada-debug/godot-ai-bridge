@@ -1,23 +1,28 @@
 # External repository research and integration audit
 
-Research date: 2026-12-19. These are candidate sources, not claims that code has already been imported. Every candidate must be checked for license, Godot version, maintenance, Android compatibility and dependency cost before vendoring.
+Research date: 2026-12-19. These are candidate sources, not claims that all are integrated. Compatibility, license and platform constraints are recorded below.
 
-## Catalogs and references
+## Integrated into this repository
 
-- [Calinou/awesome-godot](https://github.com/Calinou/awesome-godot) — broad index of Godot plugins, demos, templates and tools. Use as discovery index, not as a runtime dependency.
-- [Godngine/awesome-godot](https://github.com/Godngine/awesome-godot) — alternate curated catalog.
+| Component | Source | License | Compatibility | Integration |
+|---|---|---|---|---|
+| Virtual joystick | [Repechul/Virtual-Joystick-DX](https://github.com/Repechul/Virtual-Joystick-DX) | MIT | Godot 4.6+, tested upstream on 4.7; our target is 4.8 | Source scripts, plugin config, icon and MIT notice copied to `addons/virtual_joystick_DX/`; wired into game HUD |
 
-## Candidate modules
+The joystick plugin is included as source. The current touch input wiring still requires an editor/device test on Godot 4.8 before it can be called fully validated.
 
-| Area | Repository | Intended evaluation | Status |
+## Evaluated candidates
+
+| Area | Repository | Findings | Decision |
 |---|---|---|---|
-| Visual effects | [marinho/godot-visual-effects](https://github.com/marinho/godot-visual-effects) | Reusable VFX techniques and shader patterns | Candidate; not vendored |
-| Voxel terrain | [EmberNoGlow/Godot-Procedural-VOXEL-Terrain](https://github.com/EmberNoGlow/Godot-Procedural-VOXEL-Terrain) | Chunked terrain ideas for later world tiers | Candidate; not vendored |
-| Voxel terrain | [TsokasGit/primitive-voxels-godot](https://github.com/TsokasGit/primitive-voxels-godot) | Lightweight voxel representation experiments | Candidate; not vendored |
-| Multiplayer | [CodingQuests/godot-multiplayer-starter](https://github.com/CodingQuests/godot-multiplayer-starter) | Server authority, prediction and interpolation patterns | Candidate; not vendored |
-| Mobile controller | [kast-hub/character-controller-3D-TPS-Godot-4.8-mobile](https://github.com/kast-hub/character-controller-3D-TPS-Godot-4.8-mobile) | Touch input and mobile movement reference | Candidate; not vendored |
-| VFX library | [Lehu7682/GODOT-VFX-LIBRARY](https://github.com/Lehu7682/GODOT-VFX-LIBRARY) | Effects that can be adapted to absorption and morphing | Candidate; not vendored |
-| Terrain toolkit | [willcliffy/godot-terrain-toolkit](https://github.com/willcliffy/godot-terrain-toolkit) | Terrain authoring and environment tooling | Candidate; not vendored |
+| Visual effects | [marinho/godot-visual-effects](https://github.com/marinho/godot-visual-effects) | Useful particle and camera-effect examples. Root LICENSE file was not found in the inspected paths; README warns that some textures are third-party assets. | Study techniques only until asset licensing is resolved. |
+| Voxel terrain | [EmberNoGlow/Godot-Procedural-VOXEL-Terrain](https://github.com/EmberNoGlow/Godot-Procedural-VOXEL-Terrain) | Godot 4.4 simple draft; CC0. README warns large terrain is expensive and lacks UVs. | Keep as a lightweight experiment, not production terrain. |
+| Voxel world | [Zylann/godot_voxel](https://github.com/Zylann/godot_voxel) | Chunked voxel terrain, streaming, collision and LOD; GDExtension edition is documented for Godot 4.4.1+. | Strong candidate for later world tiers; native Android builds and performance must be tested. |
+| Multiplayer | [CodingQuests/godot-multiplayer-starter](https://github.com/CodingQuests/godot-multiplayer-starter) | MIT, Godot 4.7+, plain ENet, server-authoritative movement, prediction and interpolation. | Strong candidate; adapt networking architecture after local gameplay is stable. |
+| Procedural animation | [BaconEggsRL/procedural-animation](https://github.com/BaconEggsRL/procedural-animation) | MIT, Godot 4.7, chain-driven snake/fish/lizard examples. Curved rendering depends on a native GDExtension with prebuilt Windows libraries. | Study GDScript chain/FABRIK ideas; do not copy the Windows-only native dependency into Android. |
+| Mobile controls | [Repechul/Virtual-Joystick-DX](https://github.com/Repechul/Virtual-Joystick-DX) | MIT, Godot 4.6+, tested on 4.7, analog/D-pad modes and haptics. | Vendored and wired; validate in Godot 4.8 on Android. |
+| Physics | [godot-jolt/godot-jolt](https://github.com/godot-jolt/godot-jolt) | MIT, but upstream currently lists support through Godot 4.6; Godot has built-in Jolt integration from 4.4. | Do not add the extension to the 4.8 project; use built-in physics unless a measured need appears. |
+| Procedural scene layout | [RodZill4/godot-procedural3d](https://github.com/RodZill4/godot-procedural3d) | Modular procedural 3D scene generation. | Possible later use for arena set dressing; not required for first playable slice. |
+| General discovery | [Calinou/awesome-godot](https://github.com/Calinou/awesome-godot) | Curated index of Godot tools, plugins, demos and templates. | Discovery index only; evaluate each project separately. |
 
 ## Integration policy
 
@@ -25,8 +30,8 @@ Research date: 2026-12-19. These are candidate sources, not claims that code has
 - Keep third-party code under `addons/<vendor_or_project>/` and preserve its license and attribution.
 - Do not import large model packs or high-cost shaders into the Android build without a performance test.
 - Avoid per-cell rigid bodies for the colony. Use a small set of visual particles/instances and a stable collision proxy.
-- Do not promise literal infinite geometry. Use logarithmic mass, scale tiers, floating-origin coordinates and hierarchical representations so game progression can continue without numerical overflow.
+- Do not promise literal infinite geometry. Use logarithmic mass, scale tiers, floating-origin coordinates and hierarchical representations to avoid numeric overflow.
 
 ## Current repository state
 
-The repository was reset to a clean slate by the preceding commit. This commit establishes a fresh Godot project and documents the candidate ecosystem. No external repository has yet been vendored into the project.
+The game repository was reset to a clean slate before this implementation. The first playable foundation and the Virtual Joystick DX source have now been committed. Other repositories remain research candidates, not downloaded dependencies.

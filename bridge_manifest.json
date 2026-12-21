@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "files": [
+    "scripts/absorbable.gd",
+    "scripts/game.gd",
+    "scripts/player.gd",
+    "scenes/main.tscn"
+  ]
+}

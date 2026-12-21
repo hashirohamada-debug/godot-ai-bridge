@@ -25,7 +25,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if round_active:
 		round_time = maxf(0.0, round_time - delta)
-		timer_label.text = "03:%02d" % int(ceil(round_time))
+		timer_label.text = "%02d:%02d" % [int(ceil(round_time)) / 60, int(ceil(round_time)) % 60]
 		if round_time <= 0.0:
 			status_label.text = "VOCÊ SOBREVIVEU!"
 			round_active = false

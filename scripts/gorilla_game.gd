@@ -64,7 +64,7 @@ func _create_environment() -> void:
 	ground_mesh.size = floor_shape.size
 	floor_mesh.mesh = ground_mesh
 	var ground_mat := StandardMaterial3D.new()
-	ground_mat.albedo_color = Color(0.20, 0.38, 0.15)
+	ground_mat.albedo_color = Color(0.30, 0.62, 0.20)
 	ground_mat.roughness = 1.0
 	ground_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	floor_mesh.material_override = ground_mat
@@ -248,7 +248,7 @@ func _create_hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	var title := Label.new()
-	title.text = "GORILLA RUN  •  INFECTION"
+	title.text = "GORILLA TAG MOBILE  •  BUILD NOVA"
 	title.position = Vector2(22, 18)
 	title.add_theme_font_size_override("font_size", 23)
 	title.add_theme_color_override("font_color", Color.WHITE)
@@ -259,7 +259,7 @@ func _create_hud() -> void:
 	timer_label.add_theme_font_size_override("font_size", 20)
 	layer.add_child(timer_label)
 	status_label = Label.new()
-	status_label.text = "FUJA DOS GORILAS!"
+	status_label.text = "BUILD 02 ATIVO  |  FUJA DOS GORILAS!"
 	status_label.position = Vector2(22, 82)
 	status_label.add_theme_font_size_override("font_size", 17)
 	layer.add_child(status_label)

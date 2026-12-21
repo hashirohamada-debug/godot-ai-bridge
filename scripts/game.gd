@@ -1,186 +1,283 @@
 extends Node3D
 
 const PLAYER_SCRIPT = preload("res://scripts/player.gd")
-const ABSORBABLE_SCRIPT = preload("res://scripts/absorbable.gd")
-const JOYSTICK_SCRIPT = preload("res://addons/virtual_joystick_DX/vjdx_core_script.gd")
-const ARENA_RADIUS: float = 42.0
-const STARTING_OBJECTS: int = 150
+const CONTROLS_SCRIPT = preload("res://scripts/mobile_controls.gd")
+const ARENA_RADIUS := 46.0
 
 var player: CharacterBody3D
-var camera: Camera3D
-var mass_label: Label
-var form_label: Label
-var joystick: Variant
+var controls: Control
+var status_label: Label
+var timer_label: Label
+var round_time := 180.0
+var round_active := true
+var infected_count := 0
+var bots: Array[CharacterBody3D] = []
 var rng := RandomNumberGenerator.new()
-var next_matter_id: int = 0
 
 func _ready() -> void:
 	rng.randomize()
-	_create_world()
+	_create_environment()
+	_create_forest()
 	_create_player()
-	_create_camera()
 	_create_hud()
-	_spawn_matter(STARTING_OBJECTS, false)
+	_create_bots(4)
 
-func _process(_delta: float) -> void:
-	if is_instance_valid(player) and is_instance_valid(camera):
-		var player_mass: float = float(player.get("mass"))
-		var zoom_factor: float = 1.0 + log(maxf(player_mass, 1.0)) * 0.22
-		var camera_height: float = 23.0 * zoom_factor
-		var target := player.global_position + Vector3(0.0, camera_height, camera_height * 0.65)
-		camera.global_position = camera.global_position.lerp(target, 0.08)
-		camera.look_at(player.global_position, Vector3.UP)
+func _process(delta: float) -> void:
+	if round_active:
+		round_time = maxf(0.0, round_time - delta)
+		timer_label.text = "03:%02d" % int(ceil(round_time))
+		if round_time <= 0.0:
+			status_label.text = "VOCÊ SOBREVIVEU!"
+			round_active = false
 
-func _create_world() -> void:
-	var world_environment := WorldEnvironment.new()
-	var environment := Environment.new()
-	environment.background_mode = Environment.BG_COLOR
-	environment.background_color = Color(0.012, 0.018, 0.028)
-	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color(0.55, 0.68, 0.82)
-	environment.ambient_light_energy = 0.7
-	world_environment.environment = environment
-	add_child(world_environment)
-
+func _create_environment() -> void:
+	var env_node := WorldEnvironment.new()
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.48, 0.72, 0.88)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.78, 0.86, 0.95)
+	env.ambient_light_energy = 0.8
+	env_node.environment = env
+	add_child(env_node)
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-55.0, -25.0, 0.0)
-	sun.light_energy = 1.15
+	sun.rotation_degrees = Vector3(-48, -28, 0)
+	sun.light_energy = 1.25
 	add_child(sun)
 
 	var floor_body := StaticBody3D.new()
-	floor_body.name = "ArenaFloor"
-	var floor_shape := CollisionShape3D.new()
-	var box_shape := BoxShape3D.new()
-	box_shape.size = Vector3(ARENA_RADIUS * 2.0, 1.0, ARENA_RADIUS * 2.0)
-	floor_shape.shape = box_shape
-	floor_shape.position.y = -0.55
-	floor_body.add_child(floor_shape)
-
+	floor_body.name = "ForestGround"
+	var floor_collision := CollisionShape3D.new()
+	var floor_shape := BoxShape3D.new()
+	floor_shape.size = Vector3(ARENA_RADIUS * 2.0, 1.0, ARENA_RADIUS * 2.0)
+	floor_collision.shape = floor_shape
+	floor_collision.position.y = -0.5
+	floor_body.add_child(floor_collision)
 	var floor_mesh := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(ARENA_RADIUS * 2.0, ARENA_RADIUS * 2.0)
 	floor_mesh.mesh = plane
-	floor_mesh.position.y = -1.05
-	var floor_material := StandardMaterial3D.new()
-	floor_material.albedo_color = Color(0.035, 0.052, 0.072)
-	floor_material.roughness = 0.92
-	floor_mesh.material_override = floor_material
+	var ground_mat := StandardMaterial3D.new()
+	ground_mat.albedo_color = Color(0.23, 0.43, 0.19)
+	ground_mat.roughness = 1.0
+	floor_mesh.material_override = ground_mat
 	floor_body.add_child(floor_mesh)
 	add_child(floor_body)
 
-	var grid_instance := MeshInstance3D.new()
-	var grid_mesh := ImmediateMesh.new()
-	var grid_material := StandardMaterial3D.new()
-	grid_material.albedo_color = Color(0.08, 0.16, 0.19, 0.5)
-	grid_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	grid_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	grid_mesh.surface_begin(Mesh.PRIMITIVE_LINES, grid_material)
-	for line_index in range(-int(ARENA_RADIUS), int(ARENA_RADIUS) + 1, 3):
-		var coordinate := float(line_index)
-		grid_mesh.surface_add_vertex(Vector3(coordinate, -1.035, -ARENA_RADIUS))
-		grid_mesh.surface_add_vertex(Vector3(coordinate, -1.035, ARENA_RADIUS))
-		grid_mesh.surface_add_vertex(Vector3(-ARENA_RADIUS, -1.035, coordinate))
-		grid_mesh.surface_add_vertex(Vector3(ARENA_RADIUS, -1.035, coordinate))
-	grid_mesh.surface_end()
-	grid_instance.mesh = grid_mesh
-	add_child(grid_instance)
+func _create_forest() -> void:
+	for i in range(34):
+		var angle := TAU * float(i) / 34.0
+		var radius := rng.randf_range(14.0, 42.0)
+		_create_tree(Vector3(cos(angle) * radius, 0.0, sin(angle) * radius), rng.randf_range(0.8, 1.45))
+	for i in range(14):
+		var pos := Vector3(rng.randf_range(-30, 30), 0, rng.randf_range(-30, 30))
+		if pos.length() > 8.0:
+			_create_rock(pos, rng.randf_range(0.65, 1.5))
+	_create_stump(Vector3(0, 0, -8))
+	_create_platform(Vector3(-10, 3.2, -15), Vector3(7, 0.6, 5))
+	_create_platform(Vector3(11, 5.0, 7), Vector3(6, 0.6, 6))
+	_create_platform(Vector3(-18, 7.0, 9), Vector3(5, 0.6, 5))
+
+func _create_tree(pos: Vector3, scale_factor: float) -> void:
+	var tree := StaticBody3D.new()
+	tree.position = pos
+	var trunk := MeshInstance3D.new()
+	var trunk_mesh := CylinderMesh.new()
+	trunk_mesh.top_radius = 0.38 * scale_factor
+	trunk_mesh.bottom_radius = 0.58 * scale_factor
+	trunk_mesh.height = 5.5 * scale_factor
+	trunk.mesh = trunk_mesh
+	trunk.position.y = trunk_mesh.height * 0.5
+	var bark := StandardMaterial3D.new()
+	bark.albedo_color = Color(0.28, 0.16, 0.09)
+	trunk.material_override = bark
+	tree.add_child(trunk)
+	var trunk_collision := CollisionShape3D.new()
+	var trunk_shape := CylinderShape3D.new()
+	trunk_shape.radius = 0.48 * scale_factor
+	trunk_shape.height = 5.5 * scale_factor
+	trunk_collision.shape = trunk_shape
+	trunk_collision.position.y = trunk_mesh.height * 0.5
+	tree.add_child(trunk_collision)
+	var leaves := MeshInstance3D.new()
+	var crown := SphereMesh.new()
+	crown.radius = 2.3 * scale_factor
+	crown.height = 4.6 * scale_factor
+	leaves.mesh = crown
+	leaves.position.y = 5.0 * scale_factor
+	var leaf_mat := StandardMaterial3D.new()
+	leaf_mat.albedo_color = Color(0.12 + rng.randf() * 0.08, 0.34 + rng.randf() * 0.12, 0.10)
+	leaf_mat.roughness = 1.0
+	leaves.material_override = leaf_mat
+	tree.add_child(leaves)
+	var crown_collision := CollisionShape3D.new()
+	var crown_shape := SphereShape3D.new()
+	crown_shape.radius = 2.0 * scale_factor
+	crown_collision.shape = crown_shape
+	crown_collision.position.y = 5.0 * scale_factor
+	tree.add_child(crown_collision)
+	add_child(tree)
+
+func _create_rock(pos: Vector3, size_factor: float) -> void:
+	var rock := StaticBody3D.new()
+	rock.position = pos + Vector3(0, 0.55 * size_factor, 0)
+	var mesh_node := MeshInstance3D.new()
+	var mesh := SphereMesh.new()
+	mesh.radius = size_factor
+	mesh.height = size_factor * 1.6
+	mesh_node.mesh = mesh
+	mesh_node.scale = Vector3(1.4, 0.8, 1.1)
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(0.36, 0.39, 0.34)
+	mesh_node.material_override = material
+	rock.add_child(mesh_node)
+	var collision := CollisionShape3D.new()
+	var shape := SphereShape3D.new()
+	shape.radius = size_factor
+	collision.shape = shape
+	collision.scale = Vector3(1.4, 0.8, 1.1)
+	rock.add_child(collision)
+	add_child(rock)
+
+func _create_stump(pos: Vector3) -> void:
+	var stump := StaticBody3D.new()
+	stump.position = pos
+	var mesh_node := MeshInstance3D.new()
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = 1.8
+	mesh.bottom_radius = 2.0
+	mesh.height = 1.1
+	mesh_node.mesh = mesh
+	mesh_node.position.y = 0.55
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(0.38, 0.23, 0.12)
+	mesh_node.material_override = material
+	stump.add_child(mesh_node)
+	var collision := CollisionShape3D.new()
+	var shape := CylinderShape3D.new()
+	shape.radius = 1.9
+	shape.height = 1.1
+	collision.shape = shape
+	collision.position.y = 0.55
+	stump.add_child(collision)
+	add_child(stump)
+
+func _create_platform(pos: Vector3, dimensions: Vector3) -> void:
+	var platform := StaticBody3D.new()
+	platform.position = pos
+	var mesh_node := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = dimensions
+	mesh_node.mesh = mesh
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(0.35, 0.25, 0.15)
+	mesh_node.material_override = material
+	platform.add_child(mesh_node)
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = dimensions
+	collision.shape = shape
+	platform.add_child(collision)
+	add_child(platform)
 
 func _create_player() -> void:
 	player = PLAYER_SCRIPT.new()
-	player.name = "Player"
-	player.position = Vector3(0.0, 0.65, 0.0)
+	player.name = "LocalGorilla"
+	player.position = Vector3(0, 0.2, 5)
 	player.collision_layer = 1
 	player.collision_mask = 1
 	add_child(player)
-	player.connect("mass_changed", _on_player_mass_changed)
-	player.connect("matter_absorbed", _on_matter_absorbed)
+	player.tagged.connect(_on_player_tagged)
 
-func _create_camera() -> void:
-	camera = Camera3D.new()
-	camera.name = "ArenaCamera"
-	camera.position = Vector3(0.0, 23.0, 15.0)
-	camera.current = true
-	camera.fov = 52.0
-	add_child(camera)
-	camera.look_at(Vector3.ZERO, Vector3.UP)
+func _create_bots(count: int) -> void:
+	for i in range(count):
+		var bot := CharacterBody3D.new()
+		bot.name = "ForestBot_%02d" % i
+		bot.position = Vector3(rng.randf_range(-25, 25), 0.2, rng.randf_range(-25, 25))
+		var shape_node := CollisionShape3D.new()
+		var capsule := CapsuleShape3D.new()
+		capsule.radius = 0.42
+		capsule.height = 1.5
+		shape_node.shape = capsule
+		shape_node.position.y = 0.75
+		bot.add_child(shape_node)
+		var visual := MeshInstance3D.new()
+		var mesh := CapsuleMesh.new()
+		mesh.radius = 0.42
+		mesh.height = 1.5
+		visual.mesh = mesh
+		visual.position.y = 0.75
+		var material := StandardMaterial3D.new()
+		material.albedo_color = Color(0.1, 0.62, 0.28) if i == 0 else Color(0.48, 0.27, 0.16)
+		visual.material_override = material
+		bot.add_child(visual)
+		bot.set_meta("bot_speed", rng.randf_range(3.0, 4.5))
+		bot.set_meta("is_infected", i == 0)
+		add_child(bot)
+		bots.append(bot)
+
+func _physics_process(delta: float) -> void:
+	if not round_active or not is_instance_valid(player):
+		return
+	for bot in bots:
+		if not is_instance_valid(bot):
+			continue
+		var direction := player.global_position - bot.global_position
+		direction.y = 0
+		if direction.length() > 1.35:
+			direction = direction.normalized()
+			var speed := float(bot.get_meta("bot_speed"))
+			bot.velocity.x = direction.x * speed
+			bot.velocity.z = direction.z * speed
+		else:
+			bot.velocity.x = 0
+			bot.velocity.z = 0
+		bot.velocity.y -= 18.0 * delta
+		bot.move_and_slide()
+		if bot.global_position.distance_to(player.global_position) < 1.25:
+			_on_player_tagged()
 
 func _create_hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
-	var panel := PanelContainer.new()
-	panel.position = Vector2(18.0, 18.0)
-	panel.custom_minimum_size = Vector2(220.0, 82.0)
-	layer.add_child(panel)
-	var column := VBoxContainer.new()
-	panel.add_child(column)
-	mass_label = Label.new()
-	mass_label.text = "MASSA  1.00"
-	mass_label.add_theme_font_size_override("font_size", 22)
-	column.add_child(mass_label)
-	form_label = Label.new()
-	form_label.text = "FORMA  COLÔNIA"
-	column.add_child(form_label)
-	var hint := Label.new()
-	hint.text = "Use o analógico • Absorva os menores"
-	hint.position = Vector2(18.0, 112.0)
-	layer.add_child(hint)
+	var title := Label.new()
+	title.text = "GORILLA RUN  •  INFECTION"
+	title.position = Vector2(22, 18)
+	title.add_theme_font_size_override("font_size", 23)
+	title.add_theme_color_override("font_color", Color.WHITE)
+	layer.add_child(title)
+	timer_label = Label.new()
+	timer_label.text = "03:00"
+	timer_label.position = Vector2(22, 52)
+	timer_label.add_theme_font_size_override("font_size", 20)
+	layer.add_child(timer_label)
+	status_label = Label.new()
+	status_label.text = "FUJA DOS GORILAS!"
+	status_label.position = Vector2(22, 82)
+	status_label.add_theme_font_size_override("font_size", 17)
+	layer.add_child(status_label)
 
-	joystick = JOYSTICK_SCRIPT.new()
-	joystick.name = "MovementJoystick"
-	joystick.position = Vector2(28.0, get_viewport().get_visible_rect().size.y - 196.0)
-	joystick.size = Vector2(168.0, 168.0)
-	joystick.joystick_radius = 72.0
-	joystick.thumb_radius = 27.0
-	joystick.deadzone = 0.08
-	joystick.debug_deadzone = false
-	joystick.debug_clampzone = false
-	joystick.debug_show_region = false
-	joystick.auto_hide_on_physical_input = false
-	joystick.auto_show_on_touch = true
-	joystick.region_x = 0.0
-	joystick.region_y = 0.0
-	joystick.region_w = get_viewport().get_visible_rect().size.x * 0.56
-	joystick.region_h = get_viewport().get_visible_rect().size.y
-	layer.add_child(joystick)
-	joystick.connect("joystick_moved", _on_joystick_moved)
-	joystick.connect("joystick_released", _on_joystick_released)
+	controls = CONTROLS_SCRIPT.new()
+	controls.name = "MobileControls"
+	layer.add_child(controls)
+	controls.hands_changed.connect(_on_hands_changed)
+	controls.look_changed.connect(_on_look_changed)
+	controls.jump_pressed.connect(_on_jump_pressed)
 
-func _on_joystick_moved(direction: Vector2) -> void:
+func _on_hands_changed(left: Vector2, right: Vector2) -> void:
 	if is_instance_valid(player):
-		player.call("set_move_input", direction)
+		player.set_hand_inputs(left, right)
 
-func _on_joystick_released() -> void:
+func _on_look_changed(delta: Vector2) -> void:
 	if is_instance_valid(player):
-		player.call("clear_move_input")
+		player.add_look_input(delta)
 
-func _on_player_mass_changed(new_mass: float, new_form: String) -> void:
-	if is_instance_valid(mass_label):
-		mass_label.text = "MASSA  %.2f" % new_mass
-	if is_instance_valid(form_label):
-		form_label.text = "FORMA  " + new_form.to_upper()
+func _on_jump_pressed() -> void:
+	if is_instance_valid(player):
+		player.request_jump()
 
-func _on_matter_absorbed(_new_mass: float, _new_form: String) -> void:
-	_spawn_matter(1, true)
-
-func _spawn_matter(amount: int, scale_with_player: bool = true) -> void:
-	var colors: Array[Color] = [
-		Color(0.25, 0.82, 0.95),
-		Color(0.95, 0.48, 0.26),
-		Color(0.68, 0.42, 0.98),
-		Color(0.34, 0.9, 0.48),
-		Color(0.98, 0.76, 0.28)
-	]
-	var forms: Array[String] = ["orb", "cube", "capsule", "crystal"]
-	var current_mass: float = float(player.get("mass")) if scale_with_player and is_instance_valid(player) else 1.0
-	var max_spawn_mass: float = maxf(0.48, current_mass * 0.72)
-	for _index in range(amount):
-		var matter = ABSORBABLE_SCRIPT.new()
-		matter.name = "Matter_%04d" % next_matter_id
-		next_matter_id += 1
-		var angle := rng.randf_range(0.0, TAU)
-		var distance := sqrt(rng.randf()) * (ARENA_RADIUS - 3.0)
-		matter.position = Vector3(cos(angle) * distance, 0.25, sin(angle) * distance)
-		matter.mass_value = rng.randf_range(0.06, max_spawn_mass)
-		matter.form_id = forms[rng.randi_range(0, forms.size() - 1)]
-		matter.body_color = colors[rng.randi_range(0, colors.size() - 1)]
-		add_child(matter)
+func _on_player_tagged() -> void:
+	if not round_active:
+		return
+	status_label.text = "VOCÊ FOI PEGO! TOQUE PARA RECOMEÇAR"
+	round_active = false

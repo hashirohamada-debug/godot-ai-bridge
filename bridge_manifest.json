@@ -1,9 +1,11 @@
 {
   "version": 1,
   "files": [
+    "project.godot",
     "scripts/absorbable.gd",
     "scripts/game.gd",
     "scripts/player.gd",
+    "scripts/mobile_controls.gd",
     "scenes/main.tscn",
     "addons/virtual_joystick_DX/LICENCE",
     "addons/virtual_joystick_DX/plugin.cfg",

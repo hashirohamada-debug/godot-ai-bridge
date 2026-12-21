@@ -1,5 +1,13 @@
 {
   "version": 1,
+  "delete": [
+    "scripts/absorbable.gd",
+    "scripts/game.gd",
+    "scripts/player.gd",
+    "scripts/mobile_controls.gd",
+    "scenes/main.tscn",
+    "addons/virtual_joystick_DX"
+  ],
   "files": [
     "project.godot",
     "README.md",

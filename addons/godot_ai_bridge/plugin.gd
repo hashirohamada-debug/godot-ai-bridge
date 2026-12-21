@@ -134,6 +134,14 @@ func _process_manifest(data: Dictionary) -> void:
 		_finish_with_error("Manifest format is invalid. Expected a files array.")
 		return
 
+	var delete_entries = manifest.get("delete", [])
+	if typeof(delete_entries) == TYPE_ARRAY:
+		for entry in delete_entries:
+			if typeof(entry) == TYPE_STRING:
+				var delete_path := _safe_project_path(entry)
+				if not delete_path.is_empty():
+					_delete_project_path(delete_path)
+
 	for entry in manifest["files"]:
 		if typeof(entry) == TYPE_STRING:
 			var safe_path := _safe_project_path(entry)
@@ -185,7 +193,7 @@ func _decode_github_content(data: Dictionary) -> String:
 func _safe_project_path(path: String) -> String:
 	if path.is_empty() or path.begins_with("/") or path.contains("..") or path.contains("\\"):
 		return ""
-	if path == "project.godot" or path.begins_with(".godot/") or path.begins_with("addons/godot_ai_bridge/"):
+	if path.begins_with(".godot/") or path.begins_with("addons/godot_ai_bridge/"):
 		return ""
 	return path
 
@@ -209,3 +217,29 @@ func _finish_with_error(message: String) -> void:
 	manifest_loaded = false
 	current_path = ""
 	active_token = ""
+
+func _delete_project_path(path: String) -> void:
+	var full_path := "res://" + path
+	var absolute_path := ProjectSettings.globalize_path(full_path)
+	if DirAccess.dir_exists_absolute(absolute_path):
+		_delete_directory_contents(full_path)
+	elif FileAccess.file_exists(full_path):
+		DirAccess.remove_absolute(absolute_path)
+
+func _delete_directory_contents(directory_path: String) -> void:
+	var directory := DirAccess.open(directory_path)
+	if directory == null:
+		return
+	directory.list_dir_begin()
+	var entry := directory.get_next()
+	while not entry.is_empty():
+		if entry != "." and entry != "..":
+			var child_path := directory_path.path_join(entry)
+			var absolute_child := ProjectSettings.globalize_path(child_path)
+			if directory.current_is_dir():
+				_delete_directory_contents(child_path)
+			else:
+				DirAccess.remove_absolute(absolute_child)
+		entry = directory.get_next()
+	directory.list_dir_end()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(directory_path))

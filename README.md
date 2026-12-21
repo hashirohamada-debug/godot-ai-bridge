@@ -1,51 +1,31 @@
-# ABSORPTION — Godot .io
+# Gorilla Run Mobile — Godot 4.8
 
-A 3D arena .io game about a living colony of microscopic organisms that absorbs matter, grows, and morphs into what it consumes. The intended scale progression has no designed gameplay cap: tiny matter → creatures/objects → structures → planetary and cosmic forms.
+A mobile-first, non-VR gorilla-tag-inspired prototype for Android. This project adapts hand-driven locomotion to two simultaneous touchscreen hand controls.
 
-## Current milestone: playable foundation
+## Current playable foundation
 
-- Godot 4.8 project, mobile-oriented Compatibility renderer and landscape orientation.
-- Top-down 3D arena and camera that zooms out as mass increases.
-- Player represented by a living core surrounded by 36 pulsing molecular cells.
-- Absorbable objects with different primitive forms and colors.
-- Mass-based absorption threshold and visible form inheritance.
-- Matter respawns after each successful absorption; new matter scales with the player's current mass.
-- Collision proxies are capped independently from visual scale to avoid unbounded physics shapes.
-- Vendored Virtual Joystick DX plugin for Android touch controls.
-- Keyboard fallback for desktop testing.
-- HUD for mass and current form.
-
-## Open in Godot
-
-Open this repository folder as a Godot project. The entry scene is `res://scenes/main.tscn`.
-
-## Design pillars
-
-1. **Absorption is the core loop:** objects that are small enough are consumed on contact.
-2. **Mass unlocks scale:** the maximum absorbable mass is derived from the player's current mass.
-3. **Morphing is visible:** the colony adopts the silhouette and material identity of the latest absorbed form while retaining its living-organism visual language.
-4. **Scale is unbounded in game logic:** rendering and simulation use scale tiers and level-of-detail rather than creating every molecule or cosmic object individually.
-5. **.io readability:** clear top-down camera, readable size differences, quick sessions, arena competition.
-6. **Android first:** touch controls, low-cost geometry, Compatibility renderer, scalable effects.
-
-## Architecture
-
-- `scripts/game.gd`: arena, spawning, camera and HUD.
-- `scripts/player.gd`: movement, growth, absorption, molecular shell and morph state.
-- `scripts/absorbable.gd`: collectible object behavior and visual form.
-- `addons/virtual_joystick_DX/`: vendored touch joystick plugin (MIT).
-- `docs/TEAM_PLAN.md`: ten development workstreams.
-- `docs/REPOSITORY_AUDIT.md`: external open-source candidates and integration status.
-- `docs/THIRD_PARTY.md`: third-party notices and licenses.
+- Godot 4.8, landscape orientation and Compatibility renderer.
+- First-person gorilla avatar with visible arms and hands.
+- Two independent touch zones for left/right hand input.
+- Touch-drag look control and on-screen jump action.
+- Procedurally assembled forest arena with climbable-looking trunks, rocks, stump and raised platforms.
+- Local pursuit bots and a timed survival round.
+- Android-oriented HUD and low-cost primitive geometry.
 
 ## Controls
 
-- Desktop: arrow keys.
-- Android: use the virtual analog stick in the lower-left area.
-- Move into a sufficiently small object to absorb it.
+- Bottom-left touch pad: left hand.
+- Bottom-right touch pad: right hand.
+- Drag in the upper area: look around.
+- Jump button: jump.
+- Desktop keyboard support is not yet implemented in this mobile prototype.
 
-## Important
+## Current limitations
 
-External repositories are evaluated before being vendored. Do not copy code or assets until license, Godot version, platform support, maintenance and integration cost have been checked. The joystick plugin is the first external component copied into this project; its MIT license is preserved.
+This is the first Android gameplay foundation, not a complete online recreation of Gorilla Tag. The current bots are local AI placeholders; online rooms, authoritative multiplayer, matchmaking, voice chat, cosmetics inventory, additional maps and the full set of game modes remain future work. The touchscreen controls approximate two-hand locomotion and still need hands-on tuning in Godot 4.8 on a real Android device.
 
-Literal infinite geometry is not feasible. The game will use logarithmic mass, scale tiers, floating-origin coordinates and hierarchical representations so progression can continue without numerical overflow or millions of active physics objects.
+## Reference and originality
+
+The project studies the public gameplay description of Gorilla Tag: hand-driven locomotion, pushing off surfaces, climbing, tag/infection, parkour and social play. It uses original GDScript, procedural primitive geometry and original placeholder visuals. It does not include proprietary Gorilla Tag code, maps, models, sounds, logos or other protected game assets.
+
+See `docs/GORILLA_TAG_REFERENCE.md` for the research notes and adaptation plan.

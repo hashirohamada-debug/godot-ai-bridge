@@ -2,22 +2,14 @@
   "version": 1,
   "files": [
     "project.godot",
-    "scripts/absorbable.gd",
-    "scripts/game.gd",
-    "scripts/player.gd",
-    "scripts/mobile_controls.gd",
-    "scenes/main.tscn",
-    "addons/virtual_joystick_DX/LICENCE",
-    "addons/virtual_joystick_DX/plugin.cfg",
-    "addons/virtual_joystick_DX/vjdx_action_binding.gd",
-    "addons/virtual_joystick_DX/vjdx_core_script.gd",
-    "addons/virtual_joystick_DX/vjdx_dpad_handler.gd",
-    "addons/virtual_joystick_DX/vjdx_haptics.gd",
-    "addons/virtual_joystick_DX/vjdx_hardware_detector.gd",
-    "addons/virtual_joystick_DX/vjdx_icon.svg",
-    "addons/virtual_joystick_DX/vjdx_joystick_handler.gd",
-    "addons/virtual_joystick_DX/vjdx_plugin_launcher.gd",
-    "addons/virtual_joystick_DX/vjdx_region.gd",
-    "addons/virtual_joystick_DX/vjdx_renderer.gd"
+    "README.md",
+    "scripts/gorilla_game.gd",
+    "scripts/gorilla_player.gd",
+    "scripts/touch_controls.gd",
+    "scenes/gorilla_tag_world.tscn",
+    "docs/GORILLA_TAG_REFERENCE.md",
+    "docs/TEAM_PLAN.md",
+    "docs/REPOSITORY_AUDIT.md",
+    "docs/THIRD_PARTY.md"
   ]
 }

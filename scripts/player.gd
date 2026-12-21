@@ -1,150 +1,143 @@
 extends CharacterBody3D
-class_name ColonyPlayer
+class_name GorillaPlayer
 
-signal mass_changed(new_mass: float, new_form: String)
-signal matter_absorbed(new_mass: float, new_form: String)
+signal tagged
 
-@export var move_speed: float = 8.0
-@export var acceleration: float = 24.0
-@export var initial_mass: float = 1.0
+@export var walk_acceleration: float = 25.0
+@export var max_speed: float = 9.5
+@export var jump_impulse: float = 7.0
+@export var gravity_strength: float = 19.0
 
-var mass: float = 1.0
-var current_form: String = "colony"
-var current_color: Color = Color(0.12, 0.88, 0.72)
-var move_input: Vector2 = Vector2.ZERO
-var joystick_active: bool = false
-var visual: MeshInstance3D
-var body_shape: CollisionShape3D
-var body_material: StandardMaterial3D
-var molecule_material: StandardMaterial3D
-var molecule_multimesh: MultiMesh
-var molecule_directions: Array[Vector3] = []
-var molecule_phases: Array[float] = []
+var left_hand_input := Vector2.ZERO
+var right_hand_input := Vector2.ZERO
+var jump_requested := false
+var look_yaw := 0.0
+var look_pitch := 0.0
+var camera: Camera3D
+var left_hand: MeshInstance3D
+var right_hand: MeshInstance3D
+var left_arm: MeshInstance3D
+var right_arm: MeshInstance3D
+var hand_material: StandardMaterial3D
+var move_direction := Vector3.ZERO
+var is_tagged := false
 
 func _ready() -> void:
-	mass = initial_mass
-	_build_body()
-	mass_changed.emit(mass, current_form)
+	_build_avatar()
 
-func _process(_delta: float) -> void:
-	if molecule_multimesh == null:
-		return
-	var time_seconds: float = float(Time.get_ticks_msec()) / 1000.0
-	for index in range(molecule_directions.size()):
-		var phase: float = molecule_phases[index]
-		var pulse: float = 0.91 + sin(time_seconds * 2.3 + phase) * 0.055
-		var cell_scale: float = 0.88 + sin(time_seconds * 3.1 + phase * 1.7) * 0.10
-		var cell_position: Vector3 = molecule_directions[index] * pulse
-		var cell_transform := Transform3D(Basis().scaled(Vector3.ONE * cell_scale), cell_position)
-		molecule_multimesh.set_instance_transform(index, cell_transform)
+func _build_avatar() -> void:
+	var capsule := CollisionShape3D.new()
+	var shape := CapsuleShape3D.new()
+	shape.radius = 0.42
+	shape.height = 1.55
+	capsule.shape = shape
+	capsule.position.y = 0.78
+	add_child(capsule)
 
-func set_move_input(direction: Vector2) -> void:
-	move_input = direction.limit_length(1.0)
-	joystick_active = true
+	var torso := MeshInstance3D.new()
+	var torso_mesh := CapsuleMesh.new()
+	torso_mesh.radius = 0.43
+	torso_mesh.height = 1.15
+	torso.mesh = torso_mesh
+	torso.position.y = 0.78
+	var fur := StandardMaterial3D.new()
+	fur.albedo_color = Color(0.32, 0.19, 0.12)
+	fur.roughness = 1.0
+	torso.material_override = fur
+	add_child(torso)
 
-func clear_move_input() -> void:
-	move_input = Vector2.ZERO
-	joystick_active = false
+	var head := MeshInstance3D.new()
+	var head_mesh := SphereMesh.new()
+	head_mesh.radius = 0.36
+	head_mesh.height = 0.72
+	head.mesh = head_mesh
+	head.position = Vector3(0, 1.52, -0.02)
+	head.material_override = fur
+	add_child(head)
+
+	camera = Camera3D.new()
+	camera.position = Vector3(0, 1.48, 0.04)
+	camera.current = true
+	camera.fov = 78.0
+	add_child(camera)
+
+	hand_material = StandardMaterial3D.new()
+	hand_material.albedo_color = Color(0.42, 0.26, 0.17)
+	hand_material.roughness = 0.9
+	left_hand = _make_hand("LeftHand")
+	right_hand = _make_hand("RightHand")
+	left_arm = _make_arm("LeftArm")
+	right_arm = _make_arm("RightArm")
+
+func _make_hand(hand_name: String) -> MeshInstance3D:
+	var hand := MeshInstance3D.new()
+	hand.name = hand_name
+	var mesh := SphereMesh.new()
+	mesh.radius = 0.16
+	mesh.height = 0.32
+	hand.mesh = mesh
+	hand.material_override = hand_material
+	camera.add_child(hand)
+	return hand
+
+func _make_arm(arm_name: String) -> MeshInstance3D:
+	var arm := MeshInstance3D.new()
+	arm.name = arm_name
+	var mesh := CapsuleMesh.new()
+	mesh.radius = 0.105
+	mesh.height = 0.7
+	arm.mesh = mesh
+	arm.material_override = hand_material
+	camera.add_child(arm)
+	return arm
+
+func set_hand_inputs(left: Vector2, right: Vector2) -> void:
+	left_hand_input = left.limit_length(1.0)
+	right_hand_input = right.limit_length(1.0)
+
+func add_look_input(delta: Vector2) -> void:
+	look_yaw -= delta.x * 0.004
+	look_pitch = clampf(look_pitch - delta.y * 0.004, -1.05, 1.05)
+	rotation.y = look_yaw
+	camera.rotation.x = look_pitch
+
+func request_jump() -> void:
+	jump_requested = true
 
 func _physics_process(delta: float) -> void:
-	var keyboard_input: Vector2 = Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
-	var direction: Vector2 = move_input if joystick_active else keyboard_input
-	var desired_velocity := Vector3(direction.x, 0.0, direction.y) * move_speed
-	velocity.x = move_toward(velocity.x, desired_velocity.x, acceleration * delta)
-	velocity.z = move_toward(velocity.z, desired_velocity.z, acceleration * delta)
-	velocity.y = 0.0
+	var combined := (left_hand_input + right_hand_input) * 0.5
+	var forward := -global_transform.basis.z
+	var right := global_transform.basis.x
+	var push_direction := (right * combined.x + forward * -combined.y)
+	if push_direction.length_squared() > 1.0:
+		push_direction = push_direction.normalized()
+	var target_horizontal := push_direction * max_speed
+	velocity.x = move_toward(velocity.x, target_horizontal.x, walk_acceleration * delta)
+	velocity.z = move_toward(velocity.z, target_horizontal.z, walk_acceleration * delta)
+
+	if is_on_floor():
+		if jump_requested:
+			velocity.y = jump_impulse
+		else:
+			velocity.y = -0.15
+	else:
+		velocity.y -= gravity_strength * delta
+	jump_requested = false
 	move_and_slide()
+	_update_hands(delta)
 
-func _build_body() -> void:
-	body_shape = CollisionShape3D.new()
-	var sphere_shape := SphereShape3D.new()
-	sphere_shape.radius = 0.62
-	body_shape.shape = sphere_shape
-	add_child(body_shape)
+func _update_hands(_delta: float) -> void:
+	var left_offset := Vector3(-0.43 + left_hand_input.x * 0.27, -0.38 - left_hand_input.y * 0.22, -0.68)
+	var right_offset := Vector3(0.43 + right_hand_input.x * 0.27, -0.38 - right_hand_input.y * 0.22, -0.68)
+	left_hand.position = left_offset
+	right_hand.position = right_offset
+	left_arm.position = (Vector3(-0.30, -0.16, -0.28) + left_offset) * 0.5
+	right_arm.position = (Vector3(0.30, -0.16, -0.28) + right_offset) * 0.5
+	left_arm.rotation.x = -0.35 + left_hand_input.y * 0.45
+	right_arm.rotation.x = -0.35 + right_hand_input.y * 0.45
 
-	visual = MeshInstance3D.new()
-	visual.name = "LivingColonyCore"
-	visual.mesh = SphereMesh.new()
-	body_material = StandardMaterial3D.new()
-	body_material.albedo_color = current_color.darkened(0.18)
-	body_material.metallic = 0.22
-	body_material.roughness = 0.2
-	body_material.emission_enabled = true
-	body_material.emission = current_color * 0.16
-	visual.material_override = body_material
-	add_child(visual)
-	_build_molecule_shell()
-
-func _build_molecule_shell() -> void:
-	var molecule_visual := MultiMeshInstance3D.new()
-	molecule_visual.name = "LivingMolecules"
-	molecule_multimesh = MultiMesh.new()
-	molecule_multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	var cell_mesh := SphereMesh.new()
-	cell_mesh.radius = 0.29
-	cell_mesh.height = 0.58
-	molecule_multimesh.mesh = cell_mesh
-	var cell_count: int = 36
-	molecule_multimesh.instance_count = cell_count
-	molecule_visual.multimesh = molecule_multimesh
-
-	molecule_material = StandardMaterial3D.new()
-	molecule_material.albedo_color = current_color.lightened(0.14)
-	molecule_material.metallic = 0.12
-	molecule_material.roughness = 0.18
-	molecule_material.emission_enabled = true
-	molecule_material.emission = current_color * 0.42
-	molecule_visual.material_override = molecule_material
-	visual.add_child(molecule_visual)
-
-	for index in range(cell_count):
-		var fraction: float = float(index) / float(cell_count - 1)
-		var y: float = 1.0 - fraction * 2.0
-		var ring_radius: float = sqrt(maxf(0.0, 1.0 - y * y))
-		var angle: float = 2.399963229728653 * float(index)
-		var direction := Vector3(cos(angle) * ring_radius, y, sin(angle) * ring_radius)
-		molecule_directions.append(direction * 0.91)
-		molecule_phases.append(float(index) * 0.73)
-
-func try_absorb(target: Node) -> void:
-	if not is_instance_valid(target) or not target.is_in_group("absorbables"):
+func mark_tagged() -> void:
+	if is_tagged:
 		return
-	var target_mass: float = float(target.get("mass_value"))
-	var absorption_limit: float = maxf(0.12, mass * 0.42)
-	if target_mass > absorption_limit:
-		return
-
-	var gained_mass: float = target_mass * 0.82
-	mass += gained_mass
-	var target_form: String = str(target.get("form_id"))
-	var target_color: Color = target.get("body_color")
-	_morph_into(target_form, target_color)
-	if target.has_method("consume"):
-		target.call("consume")
-	mass_changed.emit(mass, current_form)
-	matter_absorbed.emit(mass, current_form)
-
-func _morph_into(form_id: String, new_color: Color) -> void:
-	current_form = form_id
-	current_color = new_color
-	var new_mesh: PrimitiveMesh
-	match form_id:
-		"cube":
-			new_mesh = BoxMesh.new()
-		"capsule":
-			new_mesh = CapsuleMesh.new()
-		"crystal":
-			new_mesh = PrismMesh.new()
-		"orb":
-			new_mesh = SphereMesh.new()
-		_:
-			new_mesh = SphereMesh.new()
-	visual.mesh = new_mesh
-	body_material.albedo_color = current_color.darkened(0.18)
-	body_material.emission = current_color * 0.16
-	molecule_material.albedo_color = current_color.lightened(0.14)
-	molecule_material.emission = current_color * 0.42
-	var visual_scale: float = maxf(0.85, pow(mass, 0.22))
-	visual.scale = Vector3.ONE * visual_scale
-	var sphere_shape := body_shape.shape as SphereShape3D
-	sphere_shape.radius = minf(0.62 * visual_scale, 12.0)
+	is_tagged = true
+	tagged.emit()

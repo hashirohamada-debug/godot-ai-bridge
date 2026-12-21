@@ -45,21 +45,28 @@ func _create_environment() -> void:
 	sun.light_energy = 1.25
 	add_child(sun)
 
+	# Ground is a solid, clearly visible slab with matching collision.
+	# Its top surface is exactly at Y=0, where the player spawns.
 	var floor_body := StaticBody3D.new()
-	floor_body.name = "ForestGround"
+	floor_body.name = "GORILLA_GROUND"
+	floor_body.position.y = -0.55
+	floor_body.collision_layer = 1
+	floor_body.collision_mask = 1
+
 	var floor_collision := CollisionShape3D.new()
 	var floor_shape := BoxShape3D.new()
-	floor_shape.size = Vector3(ARENA_RADIUS * 2.0, 1.0, ARENA_RADIUS * 2.0)
+	floor_shape.size = Vector3(ARENA_RADIUS * 2.0 + 12.0, 1.1, ARENA_RADIUS * 2.0 + 12.0)
 	floor_collision.shape = floor_shape
-	floor_collision.position.y = -0.5
 	floor_body.add_child(floor_collision)
+
 	var floor_mesh := MeshInstance3D.new()
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(ARENA_RADIUS * 2.0, ARENA_RADIUS * 2.0)
-	floor_mesh.mesh = plane
+	var ground_mesh := BoxMesh.new()
+	ground_mesh.size = floor_shape.size
+	floor_mesh.mesh = ground_mesh
 	var ground_mat := StandardMaterial3D.new()
-	ground_mat.albedo_color = Color(0.23, 0.43, 0.19)
+	ground_mat.albedo_color = Color(0.20, 0.38, 0.15)
 	ground_mat.roughness = 1.0
+	ground_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	floor_mesh.material_override = ground_mat
 	floor_body.add_child(floor_mesh)
 	add_child(floor_body)

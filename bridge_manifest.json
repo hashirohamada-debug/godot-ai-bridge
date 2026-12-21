@@ -5,7 +5,6 @@
     "scripts/game.gd",
     "scripts/player.gd",
     "scripts/mobile_controls.gd",
-    "scenes/main.tscn",
     "addons/virtual_joystick_DX"
   ],
   "files": [
@@ -15,6 +14,7 @@
     "scripts/gorilla_player.gd",
     "scripts/touch_controls.gd",
     "scenes/gorilla_tag_world.tscn",
+    "scenes/main.tscn",
     "docs/GORILLA_TAG_REFERENCE.md",
     "docs/TEAM_PLAN.md",
     "docs/REPOSITORY_AUDIT.md",

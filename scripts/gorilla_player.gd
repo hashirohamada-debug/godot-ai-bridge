@@ -58,6 +58,7 @@ func _build_avatar() -> void:
 	camera.position = Vector3(0, 1.48, 0.04)
 	camera.current = true
 	camera.fov = 78.0
+	camera.rotation.x = deg_to_rad(-14.0)
 	add_child(camera)
 
 	hand_material = StandardMaterial3D.new()

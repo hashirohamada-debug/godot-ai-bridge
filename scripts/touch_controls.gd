@@ -8,6 +8,7 @@ var left_value := Vector2.ZERO
 var right_value := Vector2.ZERO
 var touch_slots: Dictionary = {}
 var touch_origins: Dictionary = {}
+var touch_positions: Dictionary = {}
 var jump_rect := Rect2()
 var pad_radius := 76.0
 var active_look_index := -1
@@ -49,6 +50,7 @@ func _input(event: InputEvent) -> void:
 				var side := "left" if point.x < size.x * 0.5 else "right"
 				touch_slots[event.index] = side
 				touch_origins[event.index] = point
+				touch_positions[event.index] = point
 				_update_touch(event.index, point)
 				get_viewport().set_input_as_handled()
 			else:
@@ -58,6 +60,7 @@ func _input(event: InputEvent) -> void:
 			if touch_slots.has(event.index):
 				touch_slots.erase(event.index)
 				touch_origins.erase(event.index)
+				touch_positions.erase(event.index)
 				_recalculate_hands()
 			if active_look_index == event.index:
 				active_look_index = -1
@@ -75,6 +78,7 @@ func _input(event: InputEvent) -> void:
 
 func _update_touch(index: int, point: Vector2) -> void:
 	var origin: Vector2 = touch_origins.get(index, point)
+	touch_positions[index] = point
 	var value := ((point - origin) / pad_radius).limit_length(1.0)
 	var side: String = touch_slots.get(index, "")
 	if side == "left":
@@ -88,7 +92,7 @@ func _recalculate_hands() -> void:
 	left_value = Vector2.ZERO
 	right_value = Vector2.ZERO
 	for index in touch_slots.keys():
-		var point: Vector2 = touch_origins.get(index, Vector2.ZERO)
+		var point: Vector2 = touch_positions.get(index, touch_origins.get(index, Vector2.ZERO))
 		_update_touch(index, point)
 	hands_changed.emit(left_value, right_value)
 	queue_redraw()

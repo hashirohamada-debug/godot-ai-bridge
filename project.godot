@@ -1,9 +1,9 @@
-; Gorilla Run Mobile — Godot 4.8
+; Gorilla Tag Mobile — standalone Godot 4.8 project
 config_version=5
 
 [application]
-config/name="Gorilla Run Mobile"
-run/main_scene="res://scenes/main.tscn"
+config/name="Gorilla Tag Mobile"
+run/main_scene="res://scenes/gorilla_tag_world.tscn"
 
 [display]
 window/size/viewport_width=1280
